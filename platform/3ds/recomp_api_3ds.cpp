@@ -17,6 +17,7 @@
 #include "ultramodern/ultramodern.hpp"
 #include "ultramodern/error_handling.hpp"
 #include "ovl_patches.hpp"
+#include "tooie_projection_ids.h"
 
 // librecomp/src/overlays.cpp: an overlay's section mapped by its position
 // in overlay_sections_by_index (the game's overlay index - 1).
@@ -220,6 +221,39 @@ extern "C" void tooie_overlay_unloading(uint8_t* rdram, recomp_context* ctx) {
 // wait for the runtime's gate (which a 3DS host may keep shut).
 extern "C" void tooie_preempt_point(uint8_t* rdram, recomp_context* /*ctx*/) {
     ultramodern::ultramodern_preempt(rdram);
+}
+
+// ---------------------------------------------------------------------------
+// Projection groups (patches/projection_tagging.c, include/tooie_projection_ids.h)
+//
+// The frame's and the sky's draw functions are not decompiled, so the TOML
+// marks their calls and the patched projection builders ask here what is
+// drawing. Only the game's main thread draws.
+
+namespace {
+uint32_t g_frame_phase = TOOIE_PHASE_OUTSIDE;
+uint32_t g_sky_depth = 0;
+}
+
+extern "C" void tooie_frame_phase(uint8_t* /*rdram*/, recomp_context* /*ctx*/, int phase) {
+    g_frame_phase = (uint32_t)phase & 0xF;
+    if (phase == TOOIE_PHASE_SCENE) {
+        g_sky_depth = 0;    // a sky draw cut short can't leak into the next frame
+    }
+}
+
+extern "C" void tooie_sky_scope(uint8_t* /*rdram*/, recomp_context* /*ctx*/, int on) {
+    g_sky_depth = on ? g_sky_depth + 1 : (g_sky_depth > 0 ? g_sky_depth - 1 : 0);
+}
+
+// u32 tooie_projection_id(u32 kind): the group id for a projection of that
+// kind loaded now.
+extern "C" void tooie_projection_id(uint8_t* /*rdram*/, recomp_context* ctx) {
+    uint32_t kind = (uint32_t)ctx->r4;
+    if (kind == TOOIE_PROJ_PERSP && g_sky_depth != 0) {
+        kind = TOOIE_PROJ_SKY;
+    }
+    ctx->r2 = (int32_t)TOOIE_PROJ_ID(g_frame_phase, kind);
 }
 
 // s32 rom_read_word(u32 address, u32* out): a ROM word through the PI's

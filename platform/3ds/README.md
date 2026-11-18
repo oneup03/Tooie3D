@@ -6,8 +6,10 @@ The renderer and platform layer are
 [rt64-3ds](https://github.com/oneup03/rt64-3ds) (`lib/rt64-3ds`).
 
 **Status: bring-up.** The game boots through its intro to the title screen
-in the Azahar emulator; it has not been tried on a console yet. There is no
-stereo 3D separation, HUD placement, settings or Old 3DS tuning yet.
+in the Azahar emulator; it has not been tried on a console yet. Stereo 3D
+puts the world behind the screen, the sky at infinity and the 2D on the
+screen's plane; the game's sound plays on the DSP. There is no frame
+interpolation, HUD placement on the touch screen or Old 3DS tuning yet.
 
 ## Installing
 

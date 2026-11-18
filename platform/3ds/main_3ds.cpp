@@ -16,6 +16,7 @@ extern "C" {
 #include "recomp3ds.h"
 #include "rt64_3ds.h"
 #include "ovl_patches.hpp"
+#include "tooie_projection_ids.h"
 #include "librecomp/rsp.hpp"
 #include "ultramodern/ultra64.h"
 
@@ -55,6 +56,24 @@ std::string get_game_thread_name(const OSThread* t) {
     }
     return name;
 }
+
+// The stereo classes of the projection groups patches/projection_tagging.c
+// gives the game's projections (include/tooie_projection_ids.h): the 3D
+// scene is the world, the sky's projection at infinity, the 2D and the 3D
+// icons drawn after the scene on the HUD's plane, the transitions (fades,
+// wipes) on the screen's. The first matching rule wins.
+using rt64_3ds::ProjKind;
+using rt64_3ds::StereoClass;
+const rt64_3ds::StereoRule kStereoRules[] = {
+    { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP),
+      ProjKind::Perspective, StereoClass::World },
+    { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY),
+      ProjKind::Perspective, StereoClass::Infinity },
+    { TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0), TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0xF),
+      ProjKind::Any, StereoClass::None },
+    { TOOIE_PROJ_ID(TOOIE_PHASE_C0984, 0), TOOIE_PROJ_ID(TOOIE_PHASE_LIST_END, 0xF),
+      ProjKind::Any, StereoClass::Hud },
+};
 
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.
 RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
@@ -111,6 +130,37 @@ int main(int argc, char** argv) {
     // textures; off, the interpreter took that image for the screen (it is
     // as wide) and its clear to 0xFE painted the frame white.
     desc.render.render_to_texture = true;
+    desc.render.rules = kStereoRules;
+    desc.render.rule_count = sizeof(kStereoRules) / sizeof(kStereoRules[0]);
+    desc.render.unclassified_persp = StereoClass::None;
+    desc.render.unclassified_ortho = StereoClass::Hud;
+    desc.render.hud_k_persp = 1.5455f;     // Banjo-Kazooie's perspective HUD shift
+    // Banjo-Kazooie's auto convergence, for the same kind of cutscenes:
+    // close-ups low in the frame, cutting often, at 20 fps.
+    desc.render.autoconv.region_bottom = 0.9f;
+    desc.render.autoconv.history = 5;
+    desc.render.autoconv.approach = 0.4f;
+    desc.render.autoconv.retreat = 0.08f;
+    desc.render.autoconv.cut_ratio = 1.8f;
+    desc.render.autoconv.ease_in = 0.25f;
+    desc.render.autoconv.ease_out = 0.08f;
+
+    // The Audio engine row's DSP mode (rt64-3ds dsp_synth.h): the voices play
+    // on DSP channels, as banjotooie.us.toml's n_alSyn* hooks report them, and
+    // the audio task is skipped. Tooie's n_audio is DK64's build, not
+    // Banjo-Kazooie's: the stock N_ALSynth (no player slots, so the field
+    // defaults hold) with n_syn at 0x800411F4, StartVoiceParams' ramp time at
+    // sp+36, DK64's ALFx layout, and the sound modes (surround, mono,
+    // headphones) at 0x8007EA30 moving pan. Unlike DK64's, this microcode
+    // runs its effect's low-pass, so fx_lowpass keeps its default. Its wave
+    // tables are Rare's own, with the loop and the book inside them (the
+    // ADPCM filter's setup, func_8002CC9C).
+    desc.synth = recomp3ds::SynthFlavor::NAudio;
+    desc.synth.wave = recomp3ds::SynthWave::Embedded;
+    desc.synth.synth_global = 0x800411F4;
+    desc.synth.start_t_stack = 36;
+    desc.synth.fx = recomp3ds::SynthFx::Dk64;
+    desc.synth.sound_modes = 0x8007EA30;
 
     // The 32 MB ROM in memory on a New 3DS; an Old 3DS reads it from the SD
     // card if it does not fit.
