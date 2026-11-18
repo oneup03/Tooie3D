@@ -1,10 +1,17 @@
 // Tooie3D: Banjo-Tooie recompiled, the Nintendo 3DS entry point.
 //
-// Bring-up: the game's identity, its RSP microcode and its overlays. The
-// stereo classification, the HUD on the touch screen, the DSP synthesizer
-// and the settings menu's options come once it draws.
+// Bring-up: the game's identity, its RSP microcode, its overlays, the
+// buttons and the threads' names. The stereo classification, the HUD on the
+// touch screen, the DSP synthesizer and the settings menu's options come
+// later.
 #include <cinttypes>
 #include <cstdio>
+#include <string>
+
+extern "C" {
+#include <3ds/types.h>
+#include <3ds/services/hid.h>
+}
 
 #include "recomp3ds.h"
 #include "rt64_3ds.h"
@@ -18,6 +25,36 @@ extern RspUcodeFunc n_aspMain;
 void tooie_on_init(uint8_t* rdram, recomp_context* ctx);     // recomp_api_3ds.cpp
 
 namespace {
+
+using namespace recomp3ds;
+
+// Banjo-Kazooie's layout (BanjoRecomp3D), as the two games share their
+// controls: A jump, B attack, L the N64's Z (crouch, eggs), R the camera,
+// the C buttons on X/Y/ZL/ZR and the D-pad (C-Up first person).
+const ButtonMap kButtons[] = {
+    { KEY_A, N64_A }, { KEY_B, N64_B }, { KEY_L, N64_Z }, { KEY_R, N64_R }, { KEY_START, N64_START },
+    { KEY_X | KEY_DUP, N64_CUP }, { KEY_Y | KEY_DDOWN, N64_CDOWN },
+    { KEY_ZL | KEY_DLEFT, N64_CLEFT }, { KEY_ZR | KEY_DRIGHT, N64_CRIGHT },
+};
+
+// The game's thread ids (lib/bt-decomp/include/threads.h), for the logs.
+// Id 0 is also libultra's PI manager.
+std::string get_game_thread_name(const OSThread* t) {
+    static const char* const kNames[] = {
+        "VI", "IDLE", "TIDY", "CIC6105", "AUDIO", "SCHED", "MAIN", "JOY", "MOTOR", "CRASH",
+    };
+    std::string name = "[Game] ";
+    if (t->id == 0 && t->priority == 150) {
+        name += "PIMGR";
+    }
+    else if (t->id >= 0 && t->id < (OSId)(sizeof(kNames) / sizeof(kNames[0]))) {
+        name += kNames[t->id];
+    }
+    else {
+        name += std::to_string(t->id);
+    }
+    return name;
+}
 
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.
 RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
@@ -60,6 +97,9 @@ int main(int argc, char** argv) {
     desc.rsp.get_rsp_microcode = get_rsp_microcode;
     desc.register_overlays = tooie::register_overlays;
     desc.register_patches = tooie::register_patches;
+    desc.get_game_thread_name = get_game_thread_name;
+    desc.button_map = kButtons;
+    desc.button_map_count = sizeof(kButtons) / sizeof(kButtons[0]);
 
     desc.render.game_name = "Banjo-Tooie";
     // The game's framebuffer (lib/bt-decomp/include/gfx.h).
