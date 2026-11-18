@@ -1,18 +1,19 @@
 // Projection groups: every projection the game loads carries an RT64 matrix
 // group id saying what it is (include/tooie_projection_ids.h). The 3DS's
 // stereo rules classify the draws by it (the world behind the screen, the sky
-// at infinity, the 2D on the HUD's plane), and frame interpolation matches a
-// frame's projections to the last frame's by it.
+// at infinity, the 2D on the HUD's plane), and frame interpolation pairs a
+// frame's projections with the last frame's by it.
 //
 // The game's two projection builders (src/core2/1EBCFC0.c) are the decomp's,
-// with the group put in front of each projection load. Which part of the
-// frame is drawing comes from the host (tooie_projection_id), as the frame's
-// and the sky's draw functions are not decompiled: banjotooie.us.toml marks
-// their calls.
+// with the group put in front of each projection load. What the frame is
+// drawing comes from its draw functions (frame_draw.c); a camera's projection
+// in a viewport's scene has the camera's id (camera_identity.c) and is
+// interpolated, every other one keeps its place's id and is not.
 #include "patches.h"
 #include "core1/mlmtx.h"
 #include "gfx.h"
 #include "rt64_extended_gbi.h"
+#include "frame_state.h"
 #include "../include/tooie_projection_ids.h"
 
 typedef struct {
@@ -22,6 +23,7 @@ typedef struct {
 
 extern s32 D_8012D500;
 extern s32 D_8012D508;
+extern s32 D_80127674;      // the viewport being drawn
 extern Mtx* D_8012D554;
 extern Mtx* D_8012D558;
 
@@ -31,22 +33,29 @@ void func_800CA7E4(s32, f32[3]);
 u16 func_800CB124(s32, MtxF*);
 void func_800E443C(MtxF*, f32[3], f32);
 
-// Host (platform/3ds/recomp_api_3ds.cpp, patches/syms.ld): the group id for a
-// projection of this kind (TOOIE_PROJ_PERSP or TOOIE_PROJ_ORTHO) loaded now.
-u32 tooie_projection_id(u32 kind);
-
 // The group the last view-projection (D_8012D558) was loaded under, for
 // func_800E4640's reloads of it.
 static u32 viewproj_id = TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP);
+static u32 viewproj_interpolated = 0;
 
-// A projection's group: interpolated whole (RT64's cameras look better
-// without decomposition), matched by id, widened to the screen.
-static void projection_group(Gfx** gfx, u32 id) {
-    gEXMatrixGroup((*gfx)++, id, G_EX_INTERPOLATE_SIMPLE, G_EX_NOPUSH, G_MTX_PROJECTION,
-        G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE,
-        G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_SKIP,
-        G_EX_COMPONENT_INTERPOLATE, G_EX_ORDER_LINEAR, G_EX_EDIT_NONE, G_EX_ASPECT_AUTO,
-        G_EX_COMPONENT_SKIP, G_EX_COMPONENT_AUTO);
+// A projection's group. Interpolated: whole (RT64's cameras look better
+// without decomposition), matched by id, widened to the screen. Not: every
+// component skipped, the id kept for the stereo rules.
+static void projection_group(Gfx** gfx, u32 id, u32 interpolated) {
+    if (interpolated) {
+        gEXMatrixGroup((*gfx)++, id, G_EX_INTERPOLATE_SIMPLE, G_EX_NOPUSH, G_MTX_PROJECTION,
+            G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE,
+            G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_INTERPOLATE, G_EX_COMPONENT_SKIP,
+            G_EX_COMPONENT_INTERPOLATE, G_EX_ORDER_LINEAR, G_EX_EDIT_NONE, G_EX_ASPECT_AUTO,
+            G_EX_COMPONENT_SKIP, G_EX_COMPONENT_AUTO);
+    }
+    else {
+        gEXMatrixGroup((*gfx)++, id, G_EX_INTERPOLATE_SIMPLE, G_EX_NOPUSH, G_MTX_PROJECTION,
+            G_EX_COMPONENT_SKIP, G_EX_COMPONENT_SKIP, G_EX_COMPONENT_SKIP,
+            G_EX_COMPONENT_SKIP, G_EX_COMPONENT_SKIP, G_EX_COMPONENT_SKIP,
+            G_EX_COMPONENT_SKIP, G_EX_ORDER_LINEAR, G_EX_EDIT_NONE, G_EX_ASPECT_AUTO,
+            G_EX_COMPONENT_SKIP, G_EX_COMPONENT_SKIP);
+    }
 }
 
 // @recomp The orthographic projection, with its group.
@@ -71,7 +80,7 @@ RECOMP_PATCH void func_800E42F0(Unkfunc_800E44FC* arg0, s32 use_widescreen) {
     }
 
     // @recomp The group first.
-    projection_group(&cur_gfx, tooie_projection_id(TOOIE_PROJ_ORTHO));
+    projection_group(&cur_gfx, TOOIE_PROJ_ID(tooie_frame_phase, TOOIE_PROJ_ORTHO), 1);
     gSPMatrix(cur_gfx++, OS_K0_TO_PHYSICAL(cur_mtx++), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     D_8012D554 = cur_mtx - 1;
 
@@ -99,9 +108,16 @@ RECOMP_PATCH void func_800E44FC(Unkfunc_800E44FC* arg0) {
     }
 
     mlMtxApply(arg0->unk4);
-    // @recomp The group first, remembered for the reloads.
-    viewproj_id = tooie_projection_id(TOOIE_PROJ_PERSP);
-    projection_group(&arg0->unk0, viewproj_id);
+    // @recomp The group first, remembered for the reloads: the camera's in a
+    // viewport's scene (the sky's draw loads the sky's), else the phase's.
+    {
+        u32 kind = tooie_sky_depth != 0 ? TOOIE_PROJ_SKY : TOOIE_PROJ_PERSP;
+        u32 serial = tooie_frame_phase == TOOIE_PHASE_SCENE
+            ? tooie_camera_serial((u32)D_8012D500, D_80127674, kind) : 0;
+        viewproj_id = serial != 0 ? TOOIE_CAM_ID(kind, serial) : TOOIE_PROJ_ID(tooie_frame_phase, kind);
+        viewproj_interpolated = serial != 0;
+    }
+    projection_group(&arg0->unk0, viewproj_id, viewproj_interpolated);
     gSPMatrix(arg0->unk0++, OS_K0_TO_PHYSICAL(arg0->unk4++), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     D_8012D558 = arg0->unk4 - 1;
 
@@ -115,6 +131,6 @@ RECOMP_PATCH void func_800E4640(Gfx** gfx) {
         gSPDisplayList((*gfx)++, 0x08000000);
         return;
     }
-    projection_group(gfx, viewproj_id);
+    projection_group(gfx, viewproj_id, viewproj_interpolated);
     gSPMatrix((*gfx)++, OS_K0_TO_PHYSICAL(D_8012D558), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 }

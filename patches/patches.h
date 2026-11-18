@@ -1,6 +1,10 @@
 #ifndef TOOIE_PATCHES_H
 #define TOOIE_PATCHES_H
 
+// libultra functions the runtime replaces (the game's own are not
+// recompiled): a patch calls the runtime's, at its address in syms.ld.
+#define osWritebackDCache osWritebackDCache_recomp
+
 #include <ultra64.h>
 
 // A function of the game's that a patch replaces (patches.toml's

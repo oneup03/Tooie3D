@@ -59,14 +59,18 @@ std::string get_game_thread_name(const OSThread* t) {
 
 // The stereo classes of the projection groups patches/projection_tagging.c
 // gives the game's projections (include/tooie_projection_ids.h): the 3D
-// scene is the world, the sky's projection at infinity, the 2D and the 3D
-// icons drawn after the scene on the HUD's plane, the transitions (fades,
-// wipes) on the screen's. The first matching rule wins.
+// scene is the world (a camera's id, or the scene's when the camera has
+// none), the sky's projection at infinity, the 2D and the 3D icons drawn
+// after the scene on the HUD's plane, the transitions (fades, wipes) on the
+// screen's. The first matching rule wins; the World rules are also the depth
+// cameras.
 using rt64_3ds::ProjKind;
 using rt64_3ds::StereoClass;
 const rt64_3ds::StereoRule kStereoRules[] = {
+    { TOOIE_CAM_FIRST(TOOIE_PROJ_PERSP), TOOIE_CAM_LAST(TOOIE_PROJ_PERSP), ProjKind::Perspective, StereoClass::World },
     { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP),
       ProjKind::Perspective, StereoClass::World },
+    { TOOIE_CAM_FIRST(TOOIE_PROJ_SKY), TOOIE_CAM_LAST(TOOIE_PROJ_SKY), ProjKind::Perspective, StereoClass::Infinity },
     { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY),
       ProjKind::Perspective, StereoClass::Infinity },
     { TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0), TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0xF),
@@ -135,6 +139,21 @@ int main(int argc, char** argv) {
     desc.render.unclassified_persp = StereoClass::None;
     desc.render.unclassified_ortho = StereoClass::Hud;
     desc.render.hud_k_persp = 1.5455f;     // Banjo-Kazooie's perspective HUD shift
+    // "60 interp." on the Frame rate row: in-between frames from the
+    // projections' groups (patches/projection_tagging.c; a camera's id
+    // changes when it is cut) and the game's rate (patches/frame_draw.c).
+    // The models are not tagged yet, so their transforms are paired by
+    // RT64's closest match; not the default. The in-betweens draw into eye
+    // targets of their own, and the game hears a list drawn once it is read,
+    // as Banjo-Kazooie's frame limiter needs (Tooie's scheduler is the same
+    // engine's: to be measured on a console).
+    desc.render.frame_interpolation = true;
+    desc.render.double_eyes = true;
+    desc.render.early_drawn = true;
+    // The 8-bit image at 0x3AB540 (the characters' shadows, the title
+    // screen's) is cleared and drawn anew in the frames that sample it, so
+    // those keep their in-betweens, which draw their own.
+    desc.render.inbetween_offscreen = true;
     // Banjo-Kazooie's auto convergence, for the same kind of cutscenes:
     // close-ups low in the frame, cutting often, at 20 fps.
     desc.render.autoconv.region_bottom = 0.9f;

@@ -24,9 +24,6 @@ void tooie_overlay_placed(uint8_t* rdram, recomp_context* ctx);
 void tooie_overlay_unloading(uint8_t* rdram, recomp_context* ctx);
 // A busy-wait's preemption point.
 void tooie_preempt_point(uint8_t* rdram, recomp_context* ctx);
-// What the frame is drawing, for the projection groups (patches/projection_tagging.c).
-void tooie_frame_phase(uint8_t* rdram, recomp_context* ctx, int phase);
-void tooie_sky_scope(uint8_t* rdram, recomp_context* ctx, int on);
 // The DSP synthesizer's hooks on n_audio (rt64-3ds src/platform/dsp_synth.h).
 void recomp3ds_synth_hook(uint8_t* rdram, void* ctx, int which);
 int recomp3ds_synth_skip_build(uint8_t* rdram, uint32_t synth, int32_t len, uint32_t list_end);
