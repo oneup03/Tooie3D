@@ -65,6 +65,12 @@ int main(int argc, char** argv) {
     // The game's framebuffer (lib/bt-decomp/include/gfx.h).
     desc.render.vi_width = 304;
     desc.render.vi_height = 228;
+    // The game draws into colour images of its own and samples them: every
+    // frame it clears an 8-bit image at 0x3AB540, the screen's width, and
+    // draws part of it back (the title screen's shadows). Rendered into GPU
+    // textures; off, the interpreter took that image for the screen (it is
+    // as wide) and its clear to 0xFE painted the frame white.
+    desc.render.render_to_texture = true;
 
     // The 32 MB ROM in memory on a New 3DS; an Old 3DS reads it from the SD
     // card if it does not fit.
