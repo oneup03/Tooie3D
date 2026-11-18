@@ -215,6 +215,21 @@ func = "glintrosyncDll_entrypoint_1"
 before_vram = 0x808002C4
 text = "tooie_preempt_point(rdram, ctx);"
 
+# The models' root groups for frame interpolation (patches/model_identity.c):
+# the model renderer has loaded its root's matrix and is about to walk the
+# model (the live display list head at sp+0xCC, the model at sp+0x10C); and
+# where both of its ways out of the root meet after the root's pop (its
+# graphics buffers at sp+0xF8).
+[[patches.hook]]
+func = "func_800DE498"
+before_vram = 0x800DF0B0
+text = "TOOIE_GUEST_CALL(tooie_model_root_begin, ADD32(ctx->r29, 0xCC), MEM_W(0x10C, ctx->r29));"
+
+[[patches.hook]]
+func = "func_800DE498"
+before_vram = 0x800DF238
+text = "TOOIE_GUEST_CALL(tooie_model_root_end, MEM_W(0xF8, ctx->r29), 0);"
+
 # The DSP synthesizer (rt64-3ds src/platform/dsp_synth.h, main_3ds.cpp's
 # desc.synth): each n_audio entry point tells the 3DS what the game asked of
 # its synthesizer, which then plays the voices on DSP channels instead of

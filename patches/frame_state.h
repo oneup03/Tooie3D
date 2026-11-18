@@ -15,4 +15,7 @@ extern u32 tooie_frame_epoch;   // counts the frames func_800A73F4 builds
 // frame until the camera is cut; 0 when it has none (camera_identity.c).
 u32 tooie_camera_serial(u32 camera, s32 view, u32 kind);
 
+// The models' identity starts each frame afresh (model_identity.c).
+void tooie_model_frame_begin(void);
+
 #endif

@@ -61,6 +61,7 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
     tooie_frame_epoch++;
     tooie_frame_phase = TOOIE_PHASE_SCENE;
     tooie_sky_depth = 0;
+    tooie_model_frame_begin();
 
     func_800A8670();
     func_800A9378();

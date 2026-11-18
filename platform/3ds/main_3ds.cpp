@@ -141,9 +141,9 @@ int main(int argc, char** argv) {
     desc.render.hud_k_persp = 1.5455f;     // Banjo-Kazooie's perspective HUD shift
     // "60 interp." on the Frame rate row: in-between frames from the
     // projections' groups (patches/projection_tagging.c; a camera's id
-    // changes when it is cut) and the game's rate (patches/frame_draw.c).
-    // The models are not tagged yet, so their transforms are paired by
-    // RT64's closest match; not the default. The in-betweens draw into eye
+    // changes when it is cut), the models' and bones' groups
+    // (patches/model_identity.c) and the game's rate (patches/frame_draw.c).
+    // Not the default until it has been tried on a console. The in-betweens draw into eye
     // targets of their own, and the game hears a list drawn once it is read,
     // as Banjo-Kazooie's frame limiter needs (Tooie's scheduler is the same
     // engine's: to be measured on a console).
