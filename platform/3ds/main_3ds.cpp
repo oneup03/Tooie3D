@@ -1,0 +1,78 @@
+// Tooie3D: Banjo-Tooie recompiled, the Nintendo 3DS entry point.
+//
+// Bring-up: the game's identity, its RSP microcode and its overlays. The
+// stereo classification, the HUD on the touch screen, the DSP synthesizer
+// and the settings menu's options come once it draws.
+#include <cinttypes>
+#include <cstdio>
+
+#include "recomp3ds.h"
+#include "rt64_3ds.h"
+#include "ovl_patches.hpp"
+#include "librecomp/rsp.hpp"
+#include "ultramodern/ultra64.h"
+
+extern "C" void recomp_entrypoint(uint8_t* rdram, recomp_context* ctx);
+gpr get_entrypoint_address();
+extern RspUcodeFunc n_aspMain;
+void tooie_on_init(uint8_t* rdram, recomp_context* ctx);     // recomp_api_3ds.cpp
+
+namespace {
+
+// The CPU runs the audio microcode; RT64 draws the graphics tasks.
+RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
+    switch (task->t.type) {
+        case M_AUDTASK:
+            return n_aspMain;
+        default:
+            fprintf(stderr, "Unknown RSP task: %" PRIu32 "\n", task->t.type);
+            return nullptr;
+    }
+}
+
+}   // namespace
+
+int main(int argc, char** argv) {
+    (void)argc; (void)argv;
+
+    recomp3ds::GameDesc desc{};
+    // sdmc:/3ds/Tooie3D/BanjoTooie.z64
+    desc.game_id = u8"BanjoTooie";
+    desc.sd_dir = "Tooie3D";
+    desc.rom_hint = "Banjo-Tooie (USA), big-endian .z64";
+    desc.entry = recomp::GameEntry{
+        .rom_hash = 0x00F70DE5F2D70EA2ULL,  // XXH3 of the NTSC-U ROM
+        .internal_name = "BANJO TOOIE",
+        .display_name = "Banjo-Tooie",
+        .game_id = u8"BanjoTooie",
+        .mod_game_id = "",                  // no mods on the 3DS
+        .save_type = recomp::SaveType::Eep16k,
+        .thumbnail_bytes = {},
+        .is_enabled = false,
+        // The game inflates its own code from the cartridge ROM; the
+        // decompressed image is only the recompiler's input.
+        .decompression_routine = nullptr,
+        .has_compressed_code = false,
+        .entrypoint_address = get_entrypoint_address(),
+        .entrypoint = recomp_entrypoint,
+        .on_init_callback = tooie_on_init,
+    };
+    desc.rsp.get_rsp_microcode = get_rsp_microcode;
+    desc.register_overlays = tooie::register_overlays;
+    desc.register_patches = tooie::register_patches;
+
+    desc.render.game_name = "Banjo-Tooie";
+    // The game's framebuffer (lib/bt-decomp/include/gfx.h).
+    desc.render.vi_width = 304;
+    desc.render.vi_height = 228;
+
+    // The 32 MB ROM in memory on a New 3DS; an Old 3DS reads it from the SD
+    // card if it does not fit.
+    desc.rom_new3ds = recomp3ds::GameDesc::RomPlace::Memory;
+    desc.rom_old3ds = recomp3ds::GameDesc::RomPlace::Auto;
+
+#ifdef TOOIE_NULL_RENDERER
+    desc.null_renderer = true;
+#endif
+    return recomp3ds::run(desc);
+}

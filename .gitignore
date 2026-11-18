@@ -1,0 +1,43 @@
+# Nothing generated from the ROM is committed: the recompiled code, the
+# ROMs and the decomp's build outputs stay local (README, "What is committed").
+
+# ROMs (the player's own, the decompressed one the recompiler reads)
+*.z64
+*.v64
+*.n64
+
+# Recompiler output (platform/3ds/Makefile codegen)
+RecompiledFuncs/
+RecompiledPatches/
+
+# The 3DS build's copies of the recompiler configs (platform/3ds/Makefile)
+banjotooie.us.3ds.toml
+patches.3ds.toml
+
+# Host tools, the decomp's tool environment and the cross build
+build-host/
+build-3ds/
+*.3dsx
+*.cia
+*.elf
+*.o
+
+# 3DS debugging leftovers: renderer captures copied off the SD card (the
+# RDRAM dumps hold game data), logs, screenshots, audio captures and
+# emulator test runs
+azahar-out/
+screenshots/
+*gfx_task.bin
+*gfx_snapshot.raw
+*.ppm
+*.bmp
+*.raw
+*_wiggle.gif
+audio_task_*.bin
+audio.wav
+/*log.txt
+*.log
+
+# Editors
+.vscode/
+.DS_Store

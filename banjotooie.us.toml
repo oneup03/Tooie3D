@@ -1,0 +1,218 @@
+# N64Recomp config for Banjo-Tooie (USA), the 3DS build.
+#
+# Only what the game needs to run correctly is here: the hooks and
+# instruction edits each replace something the N64 did in hardware, or
+# that the runtime does not model, or that cannot be recompiled. The
+# entries were found by the two Banjo-Tooie PC recompilations (ReTooie,
+# github.com/Locme/Banjo-ReTooie, and Vidanox's BanjoTooieRecompiled, both
+# GPL-3.0) and checked here against the decomp. The host functions they
+# call are platform/3ds/recomp_api_3ds.cpp.
+
+[input]
+entrypoint = 0x80000400
+# Paths are relative to the location of this config file.
+# The decomp ELF's functions, sizes and overlay relocations
+# (platform/3ds/Makefile `syms`), and the decompressed ROM (`decompress`).
+symbols_file_path = "TooieSyms/dump.toml"
+rom_file_path = "banjotooie.decompressed.us.z64"
+output_func_path = "RecompiledFuncs"
+# The overlays in the game's order: line N is overlay N + 1, the number
+# its syscall thunks carry, and `*` an empty slot. Each links at
+# 0x80800000 and is moved into the heap by the game (overlay_sections_by_index).
+relocatable_sections_path = "TooieSyms/overlays.us.txt"
+# Each recompiled function starts with TRACE_ENTRY (include/trace.h): on the
+# 3DS a preemption check that lets a woken higher-priority game thread run
+# at once, as the N64's interrupts did.
+trace_mode = true
+# The functions the decomp's symbols leave out are in the dump: they are
+# TooieSyms/elf.us.toml's manual_funcs (a symbols file ignores them here).
+
+[patches]
+# The boot segment carries its own copy of libultra. Bootproc
+# (func_80000450) calls only osInitialize, __osPiRawStartDma and
+# osPiGetStatus (ignored below, the host's); the rest is exception, TLB
+# and thread code for the hardware the runtime replaces, emptied here.
+stubs = [
+    "boot___osDisableInt",
+    "boot___osRestoreInt",
+    "boot___osSetSR",
+    "boot___osGetSR",
+    "boot___osSetFpcCsr",
+    "boot___osSiRawReadIo",
+    "boot___osSiRawWriteIo",
+    "boot___osExceptionPreambleDuplicate",
+    "boot___osExceptionPreamble",
+    "boot___osException",
+    "boot_send_mesg",
+    "boot_handle_CpU",
+    "boot___osEnqueueAndYield",
+    "boot___osEnqueueThread",
+    "boot___osPopThread",
+    "boot___osDispatchThread",
+    "boot___osCleanupThread",
+    "boot_osWritebackDCache",
+    "boot_osInvalICache",
+    "boot_osUnmapTLBAll",
+    "boot_osMapTLBRdb",
+    "boot___osGetCause",
+    "boot_osCreatePiManager",
+    "boot_osVirtualToPhysical",
+    "boot___osDequeueThread",
+    "boot___osSiDeviceBusy",
+    "boot_osSetEventMesg",
+    "boot_osSetIntMask",
+    "boot_osDestroyThread",
+    "boot_osCreateMesgQueue",
+    "boot___osPiCreateAccessQueue",
+    "boot___osPiGetAccess",
+    "boot___osPiRelAccess",
+    "boot_osGetThreadPri",
+    "boot_osSetThreadPri",
+    "boot___osEPiRawStartDma",
+    "boot_osCreateThread",
+    "boot___osDevMgrMain",
+    "boot_osStartThread",
+    "boot___osProbeTLB",
+    "boot_osSendMesg",
+    "boot_osRecvMesg",
+    "boot___osResetGlobalIntMask",
+    "boot___osEPiRawWriteIo",
+    "boot___osEPiRawReadIo",
+    "boot___osSetGlobalIntMask",
+    "boot_osYieldThread",
+]
+
+# The gz debug overlay's wait_one_frame has the name of a runtime function.
+renamed = [ "wait_one_frame" ]
+
+# Replaced by host functions of the same name (recomp_api_3ds.cpp).
+ignored = [
+    # Bootproc's libultra: the runtime is already initialised, and the
+    # core1 DMA is a ROM read.
+    "boot_osInitialize",
+    "boot___osPiRawStartDma",
+    "boot_osPiGetStatus",
+    # Reads cop0 Count (mfc0), which N64Recomp does not translate.
+    "func_8001DDC0",
+    # Reads a ROM word through the PI's registers.
+    "rom_read_word",
+    # core1's second copy of __osGetSR: the scheduler waits for an
+    # interrupt mask bit that a recompiled thread's status register lacks.
+    "__osGetSR_2",
+    # Templates the overlay loader copies into each loaded overlay's
+    # header (func_80081F64), never run where they are.
+    "ovl_entrypoint",
+    "ovl_entrypoint_alternate",
+]
+
+# The overlay loader (func_80082088, hand-written) reads the PI's status
+# register and the cartridge itself.
+[[patches.instruction]]
+# lw $t2, 0($t1) (PI_STATUS_REG) -> or $t2, $zero, $zero: the PI is idle, so
+# the busy-wait after it ends at once (its bnel's delay slot is then never run).
+func = "func_80082088"
+vram = 0x80082138
+value = 0x00005025
+
+[[patches.hook]]
+# The overlay's key, a ROM word in the IPL3 area at 0x40 + index * 4: the
+# hook reads it into $s5 ...
+func = "func_80082088"
+before_vram = 0x80082148
+text = "tooie_read_overlay_key(rdram, ctx);"
+
+[[patches.instruction]]
+# ... in place of lw $s5, %lo(0xB0000040)($s5): or $s5, $s5, $zero.
+func = "func_80082088"
+vram = 0x80082148
+value = 0x02A0A825
+
+[[patches.hook]]
+# The overlay is relocated and its code is at $s2: map its section there.
+# ovl_load (a new overlay) and ovl_shift (the heap moving one) both end here.
+func = "func_80082088"
+before_vram = 0x800821D4
+text = "tooie_overlay_placed(rdram, ctx);"
+
+[[patches.hook]]
+# The overlay in $a0 is being unloaded (unless it is pinned): unmap it.
+func = "ovl_unload"
+before_vram = 0x800819E4
+text = "tooie_overlay_unloading(rdram, ctx);"
+
+# The CIC thread (func_8001DE64) checks two words the CIC-NUS-6105's boot
+# code leaves in RDRAM at 0xA02FB1F4 and 0xA02FE1C0; nothing runs that code
+# here, and those KSEG1 addresses are outside the recompiled RDRAM. The
+# loads become the words' values.
+[[patches.instruction]]
+# lui $t6, 0xA030 -> lui $t7, 0xAD09
+func = "func_8001DE64"
+vram = 0x8001DE70
+value = 0x3C0FAD09
+
+[[patches.instruction]]
+# lw $t7, -0x4E0C($t6) -> ori $t7, $t7, 0x0010
+func = "func_8001DE64"
+vram = 0x8001DE74
+value = 0x35EF0010
+
+[[patches.instruction]]
+# lui $t8, 0xA030 -> lui $t9, 0xAD17
+func = "func_8001DE64"
+vram = 0x8001DE80
+value = 0x3C19AD17
+
+[[patches.instruction]]
+# lw $t9, -0x1E40($t8) -> ori $t9, $t9, 0x0014
+func = "func_8001DE64"
+vram = 0x8001DE88
+value = 0x37390014
+
+# Hand-written float helpers keep $ra in $a1 or $a3 across an inner jal and
+# return through it. Recompiled, the inner call returns into the function
+# anyway, so each `jr $a1` / `jr $a3` is a plain return: jr $ra.
+[[patches.instruction]]
+func = "func_800137D4"
+vram = 0x800137EC
+value = 0x03E00008
+
+[[patches.instruction]]
+func = "func_800137F4"
+vram = 0x80013810
+value = 0x03E00008
+
+[[patches.instruction]]
+func = "func_80013A5C"
+vram = 0x80013A74
+value = 0x03E00008
+
+[[patches.instruction]]
+func = "func_80013A7C"
+vram = 0x80013A98
+value = 0x03E00008
+
+# Busy-waits that the N64's interrupts broke into. Recompiled, nothing
+# interrupts a game thread that does not call into the runtime, so each
+# loop gets a preemption point: the events the loop waits for are
+# delivered there, and a woken higher-priority thread runs.
+[[patches.hook]]
+# The sound release sweep on a level change, while $s3 says it goes round
+# again.
+func = "func_800C2AB8"
+before_vram = 0x800C2B50
+text = "if (ctx->r19 != 0) tooie_preempt_point(rdram, ctx);"
+
+[[patches.hook]]
+# The rescan for a free sound handle.
+func = "func_800C15BC"
+before_vram = 0x800C168C
+text = "tooie_preempt_point(rdram, ctx);"
+
+[[patches.hook]]
+# The intro's wait on osGetCount: without the point it holds the CPU, and
+# the intro is black and silent.
+func = "glintrosyncDll_entrypoint_1"
+before_vram = 0x808002C4
+text = "tooie_preempt_point(rdram, ctx);"
+
+# Fixes in C are patches/*.c (patches.toml).

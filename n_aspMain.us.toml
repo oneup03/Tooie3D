@@ -1,0 +1,27 @@
+# RSPRecomp config for the game's audio microcode (n_aspMain), the only RSP
+# task the CPU runs (RT64 draws the graphics tasks). The code is in core1,
+# compressed in the cartridge ROM, so it is read from the decompressed image.
+# Checked against the microcode's own overlay descriptors at 0x1E59B40:
+# { 0x0, 0xF7F, 0x1080 } and { 0xF80, 0x847, 0x1238 }, then the 16 branch
+# targets below.
+text_offset = 0x1E4F3B0
+text_size = 0xF80
+text_address = 0x04001080
+rom_file_path = "banjotooie.decompressed.us.z64"
+output_file_path = "rsp/n_aspMain.cpp"
+output_function_name = "n_aspMain"
+
+extra_indirect_branch_targets = [
+    0x1AE8, 0x143C, 0x1240, 0x1D84, 0x126C, 0x1B20, 0x12A8, 0x1214,
+    0x141C, 0x1310, 0x13CC, 0x12E4, 0x1FB0, 0x1358, 0x16EC, 0x1408,
+]
+
+# The microcode DMAs code into IMEM at 0x1238. RSPRecomp needs each offset
+# it may load from: its second part (0xF80), and the base image's own copy
+# of that range (0x1B8), which ReTooie lists too.
+[[overlay_slots]]
+text_address = 0x04001238
+overlays = [
+    { offset = 0x1B8, size = 0x848 },
+    { offset = 0xF80, size = 0x848 },
+]

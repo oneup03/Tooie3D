@@ -1,0 +1,42 @@
+# N64Recomp's input for `make syms` (platform/3ds/Makefile) only: the
+# decomp's byte-matching ELF, whose --dump-context is dump.toml and
+# data_dump.toml beside this file. The game itself is recompiled from those
+# and the decompressed ROM (banjotooie.us.toml).
+
+[input]
+entrypoint = 0x80000400
+# Paths are relative to the location of this config file.
+elf_path = "../lib/bt-decomp/build/us/banjotooie_decompressed.elf"
+# Not written by --dump-context, which stops after the dump.
+output_func_path = "../build-host/elf-output"
+# The overlays in the game's order (`*` for an empty slot): each links at
+# 0x80800000 and is moved by the game's loader, so its relocations go into
+# the dump.
+relocatable_sections_path = "overlays.us.txt"
+# The decomp names each section's .bss after it with this suffix.
+bss_section_suffix = "_bss"
+
+# Code the ELF's symbols leave out, added to the dump. (N64Recomp applies
+# manual_funcs only to an ELF: banjotooie.us.toml, which reads the dump,
+# could not add them.) Found in the uncovered code between the ELF's
+# functions; ReTooie (github.com/Locme/Banjo-ReTooie) found four of them.
+#
+# Hand-written float code with second entry points, zero-size labels in the
+# decomp (so dumped without code): each runs to the end of the function
+# containing it.
+function_sizes = [
+    { name = "func_800136E4", size = 0x44 },
+    { name = "func_800138D0", size = 0x8C },
+    { name = "func_80013970", size = 0x88 },
+]
+manual_funcs = [
+    # The target of a branch from func_80013B70 into func_80013B7C's tail,
+    # which becomes a tail call.
+    { name = "func_80013B90", section = ".core1", vram = 0x80013B90, size = 0xB8 },
+    # libultra's static proutSprintf, sprintf's output function: reached only
+    # through the pointer sprintf passes to _Printf.
+    { name = "proutSprintf", section = ".core1", vram = 0x8002DC78, size = 0x24 },
+    # Static functions at the start of two overlays, with no symbol.
+    { name = "func_80800000_bsrest", section = ".bsrest", vram = 0x80800000, size = 0x3C },
+    { name = "func_80800324_bsledge", section = ".bsledge", vram = 0x80800324, size = 0x10 },
+]
