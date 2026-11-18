@@ -14,6 +14,7 @@
 #include "gfx.h"
 #include "rt64_extended_gbi.h"
 #include "frame_state.h"
+#include "widescreen.h"
 #include "../include/tooie_projection_ids.h"
 
 typedef struct {
@@ -100,6 +101,9 @@ RECOMP_PATCH void func_800E44FC(Unkfunc_800E44FC* arg0) {
     func_800CA7E4(D_8012D500, translation);
 
     persp_norm = func_800CB124(D_8012D500, &proj);
+    // @recomp Back to 4:3 if the camera's aspect was widened for culling
+    // (widescreen.c): the renderer widens it to the screen.
+    tooie_unwiden_projection(*(f32*)((u8*)D_8012D500 + 0xE8), proj.m);
     gSPPerspNormalize(arg0->unk0++, persp_norm);
 
     func_800E443C(&proj, translation, func_800CA6E8(D_8012D500));
