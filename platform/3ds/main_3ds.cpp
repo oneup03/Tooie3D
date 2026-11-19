@@ -280,6 +280,18 @@ int main(int argc, char** argv) {
     desc.rom_new3ds = recomp3ds::GameDesc::RomPlace::Memory;
     desc.rom_old3ds = recomp3ds::GameDesc::RomPlace::Auto;
 
+    // With two cores (an Old 3DS) the game takes core 0, which the
+    // application has whole, and the renderer, the audio task and the synth
+    // core 1's share, as Banjo-Kazooie's port has it: the game's own work is
+    // the larger load (on a New 3DS, 25-43% of core 0 in Spiral Mountain,
+    // the renderer's core less at 30 fps), and with the game on core 1
+    // Banjo-Kazooie made 90% of its audio and underran five times as often.
+    // settings.ini's dbg_cores=1 is the other layout, for comparison at the
+    // Old clock (dbg_old_clock=1). The lists' read on the game's core
+    // (two_cores_read_on_game_core) waits for a console: it pays only if the
+    // game waits for each list's read, as Banjo-Kazooie's does.
+    desc.two_cores_game_on_core0 = true;
+
 #ifdef TOOIE_NULL_RENDERER
     desc.null_renderer = true;
 #endif

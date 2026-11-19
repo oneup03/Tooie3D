@@ -17,6 +17,8 @@ patches.3ds.toml
 # Host tools, the decomp's tool environment and the cross build
 build-host/
 build-3ds/
+# a second cross build, with the game profile (TOOIE_GAME_PROFILE=ON)
+build-3ds-prof/
 *.3dsx
 *.cia
 *.elf

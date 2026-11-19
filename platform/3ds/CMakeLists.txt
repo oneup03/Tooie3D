@@ -35,7 +35,7 @@ endif()
 file(GLOB FUNC_SOURCES "${TOOIE_ROOT}/RecompiledFuncs/*.c")
 add_library(RecompiledFuncs STATIC ${FUNC_SOURCES} "${TOOIE_ROOT}/RecompiledFuncs/lookup.cpp")
 target_include_directories(RecompiledFuncs PRIVATE
-    "${TOOIE_ROOT}/RecompiledFuncs" "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include"
+    "${TOOIE_ROOT}/RecompiledFuncs" "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include" "${RT64_3DS_DIR}/include"
     "${RT64_3DS_NMR_DIR}/N64Recomp/include" "${RT64_3DS_NMR_DIR}/ultramodern/include" "${RT64_3DS_NMR_DIR}/librecomp/include")
 target_compile_options(RecompiledFuncs PRIVATE
     -O2 -fno-strict-aliasing -w -Wno-implicit-function-declaration -Wno-error=implicit-function-declaration
@@ -45,7 +45,7 @@ add_library(RecompiledPatches STATIC
     "${TOOIE_ROOT}/RecompiledPatches/patches.c"
     "${TOOIE_ROOT}/RecompiledPatches/patches_bin.c")
 target_include_directories(RecompiledPatches PRIVATE
-    "${TOOIE_ROOT}/RecompiledPatches" "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include"
+    "${TOOIE_ROOT}/RecompiledPatches" "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include" "${RT64_3DS_DIR}/include"
     "${RT64_3DS_NMR_DIR}/N64Recomp/include" "${RT64_3DS_NMR_DIR}/ultramodern/include" "${RT64_3DS_NMR_DIR}/librecomp/include")
 target_compile_options(RecompiledPatches PRIVATE
     -O2 -fno-strict-aliasing -w -Wno-implicit-function-declaration -Wno-error=implicit-function-declaration)
@@ -67,7 +67,7 @@ add_executable(Tooie3D
     "${TOOIE_ROOT}/src/main/register_patches.cpp"
 )
 target_include_directories(Tooie3D PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include" "${TOOIE_ROOT}"
+    "${CMAKE_CURRENT_LIST_DIR}" "${TOOIE_ROOT}/include" "${TOOIE_ROOT}" "${RT64_3DS_DIR}/include"
     "${TOOIE_ROOT}/RecompiledFuncs" "${TOOIE_ROOT}/RecompiledPatches"
     "${RT64_3DS_NMR_DIR}/N64Recomp/include" "${RT64_3DS_NMR_DIR}/thirdparty")
 target_compile_options(Tooie3D PRIVATE -O2 -Wno-unused-parameter)

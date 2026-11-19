@@ -1,6 +1,8 @@
 // Included by the recompiled functions (banjotooie.us.toml's and
 // patches.toml's trace_mode): TRACE_ENTRY at each function's start,
-// TRACE_RETURN before each return.
+// TRACE_RETURN before each return. Simple leaf functions (no call, no loop,
+// no jump table) have neither (trace_skip_simple_leaves): they finish in a
+// few instructions, and the check would be much of their code.
 #ifndef TOOIE_TRACE_H
 #define TOOIE_TRACE_H
 
@@ -8,12 +10,11 @@
 // when a host thread has queued an external event (a VI retrace, a task's
 // completion, a timer), the runtime delivers it here and switches to a woken
 // higher-priority game thread, as the console's interrupt would have.
-extern unsigned int ultramodern_preempt_pending;
-extern void ultramodern_preempt(unsigned char* rdram);
-#define TRACE_PREEMPT_CHECK() \
-    if (*(volatile unsigned int*)&ultramodern_preempt_pending) { \
-        ultramodern_preempt(rdram); \
-    }
+// rt64_3ds_preempt.h's form, as Banjo-Kazooie's: the flag read from below
+// RDRAM, with no address to load and no call the compiler sees, so a leaf
+// function sets up no frame for it.
+#include "rt64_3ds_preempt.h"
+#define TRACE_PREEMPT_CHECK() RT64_3DS_PREEMPT_CHECK(rdram)
 
 #ifdef TOOIE_GAME_PROFILE
 // The function running, for rt64-3ds's sampling profile of the game

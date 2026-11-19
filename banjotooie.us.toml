@@ -22,8 +22,11 @@ output_func_path = "RecompiledFuncs"
 relocatable_sections_path = "TooieSyms/overlays.us.txt"
 # Each recompiled function starts with TRACE_ENTRY (include/trace.h): on the
 # 3DS a preemption check that lets a woken higher-priority game thread run
-# at once, as the N64's interrupts did.
+# at once, as the N64's interrupts did. Not in simple leaf functions (no
+# call, no loop, no jump table): they finish in a few instructions, and the
+# check would be much of their code.
 trace_mode = true
+trace_skip_simple_leaves = true
 # The functions the decomp's symbols leave out are in the dump: they are
 # TooieSyms/elf.us.toml's manual_funcs (a symbols file ignores them here).
 
