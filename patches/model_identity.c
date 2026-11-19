@@ -1,8 +1,12 @@
 // The models' identity, for frame interpolation: each model the game draws
 // through its model renderer (func_800DE498) gets an RT64 matrix group id
-// for its root, and each of its bones the root's id plus the bone's place in
-// the walk, so RT64 pairs every bone with the same bone of the last frame
+// for its root, and each of its bones the root's id plus 1 + its skeleton
+// bone, so RT64 pairs every bone with the same bone of the last frame
 // instead of the closest-looking matrix (which tears a character's limbs).
+// Numbered by skeleton bone rather than by the walk (as Banjo-Kazooie's and
+// Scurvy Dog's are), a bone keeps its id when a selector draws other parts
+// before it, without reserving every alternative's span (Vidanox's port
+// keys its player's bones the same way).
 // An actor's id comes from when it was created (a reused actor slot does not
 // inherit the last actor's motion), the player's from its roster slot (Banjo
 // and Kazooie apart keep their own).
@@ -48,13 +52,11 @@ typedef struct {
 
 static Owner owner;
 static u32 cur_id;              // the model being drawn's id, 0: none
-static u32 bone_offset;         // the walk's bone count in the current root
-static u32 uses_bones;
 
 static struct { u32 prev_id, nested; Owner prev; } scopes[SCOPE_DEPTH];
 static u32 scope_depth;
 
-static struct { u32 pushed, outer_offset, outer_uses_bones; } roots[ROOT_DEPTH];
+static u32 root_pushed[ROOT_DEPTH];     // a root group was pushed
 static u32 root_depth;
 
 static u32 draw_roots[DRAW_DEPTH];  // root_depth at each func_800DE448 entry
@@ -88,8 +90,6 @@ void tooie_model_frame_begin(void) {
     owner.kind = OWNER_NONE;
     owner.own_draw_pending = 0;
     cur_id = 0;
-    bone_offset = 0;
-    uses_bones = 0;
     scope_depth = 0;
     root_depth = 0;
     draw_depth = 0;
@@ -362,19 +362,15 @@ void tooie_model_root_begin(u32 cursor_slot, u32 model) {
         root_depth++;
         return;
     }
-    roots[root_depth].outer_offset = bone_offset;
-    roots[root_depth].outer_uses_bones = uses_bones;
-    roots[root_depth].pushed = 0;
+    root_pushed[root_depth] = 0;
     bit40 = guest_ptr(model, 0xC) && (*(u16*)(model + 0xA) & 0x40);
     if (!bit40 && cur_id != 0) {
         Gfx* cursor = *(Gfx**)cursor_slot;
         group_push(&cursor, cur_id, G_EX_INTERPOLATE_DECOMPOSE, G_EX_COMPONENT_INTERPOLATE);
         *(Gfx**)cursor_slot = cursor;
-        roots[root_depth].pushed = 1;
+        root_pushed[root_depth] = 1;
     }
     root_depth++;
-    bone_offset = 0;
-    uses_bones = 0;
 }
 
 // Hooked in func_800DE498 at 0x800DF238, where both paths out of the root
@@ -388,11 +384,9 @@ void tooie_model_root_end(u32 buffers) {
     if (root_depth >= ROOT_DEPTH) {
         return;
     }
-    if (roots[root_depth].pushed) {
+    if (root_pushed[root_depth]) {
         gEXPopMatrixGroup(b->gfx++, G_MTX_MODELVIEW);
     }
-    bone_offset = roots[root_depth].outer_offset;
-    uses_bones = roots[root_depth].outer_uses_bones;
 }
 
 extern void* D_8012C968;    // the animation's bone matrices
@@ -408,15 +402,16 @@ RECOMP_PATCH void func_800DCF48(Buffers* buffers, u8* node) {
     void* animation = D_8012C968;
     u32 grouped = 0;
     u8 child;
-    bone_offset++;
-    uses_bones = 1;
     if (animation != NULL) {
         func_80019AA0(D_8012CE58, func_800ADE2C(animation, *(s8*)(node + 9)));
         mlMtxApply(buffers->mtx);
         gSPMatrix(buffers->gfx++, buffers->mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_PUSH);
         buffers->mtx++;
-        if (cur_id != 0 && bone_offset < IDS_PER_SAMPLE) {
-            group_push(&buffers->gfx, cur_id + bone_offset, G_EX_INTERPOLATE_SIMPLE, G_EX_COMPONENT_SKIP);
+        // @recomp The bone's id: the root's plus 1 + its skeleton bone (the
+        // index the animation is read with), not its place in the walk, so a
+        // model whose selectors draw other parts keeps every bone's id.
+        if (cur_id != 0) {
+            group_push(&buffers->gfx, cur_id + 1 + (u8)node[9], G_EX_INTERPOLATE_SIMPLE, G_EX_COMPONENT_SKIP);
             grouped = 1;
         }
     }

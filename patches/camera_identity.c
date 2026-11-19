@@ -7,8 +7,8 @@
 // position) can miss.
 //
 // After Scurvy Dog's camera identity (tools/baseline/guest/camera-candidate:
-// camera_lifecycle.c, camera_internal*.h, camera_emitters.c), without its
-// pod-camera requests, transition views and matrix pools. Its C for the
+// camera_lifecycle.c, camera_ncpod.c, camera_internal*.h, camera_emitters.c),
+// without its transition views and matrix pools. Its C for the
 // functions the decomp has as asm (func_800CA334, func_800CA440,
 // func_8010FD08) was checked against that asm; the others are the decomp's.
 #include "patches.h"
@@ -212,4 +212,43 @@ RECOMP_PATCH s32 func_8010FD08(void* wrapper) {
     camera_cut(*(u32*)w);
     w[0x19] = 0;
     return result;
+}
+
+// ---- pod cameras (the ncpod overlay): a camera switched to a pod (a
+// dialogue's, a user camera's, a fixed position's) is placed on it the next
+// time the pod is applied: a cut, as Scurvy Dog's camera_ncpod.c has it.
+
+#define PODS 8
+static u32 pod_pending[PODS];   // pod states switched to a mode, not yet applied
+
+// Hooked at ncpod_entrypoint_12's entry: the pod `state` switches to `mode`
+// (1 dialogue, 2 user camera, 3 fixed position; anything else cancels).
+void tooie_pod_mode(u32 state, u32 mode) {
+    s32 i, free_slot = -1;
+    mode &= 0xFF;
+    for (i = 0; i < PODS; i++) {
+        if (pod_pending[i] == state) {
+            pod_pending[i] = 0;
+        }
+        if (pod_pending[i] == 0 && free_slot < 0) {
+            free_slot = i;
+        }
+    }
+    if (mode >= 1 && mode <= 3 && free_slot >= 0 && state != 0) {
+        pod_pending[free_slot] = state;
+    }
+}
+
+// Hooked in ncpod_entrypoint_14 after func_8010FE14 has placed the camera
+// wrapper's camera (the wrapper's first word) on the pod `state`.
+void tooie_pod_applied(u32 state, u32 wrapper) {
+    s32 i;
+    for (i = 0; i < PODS; i++) {
+        if (state != 0 && pod_pending[i] == state) {
+            pod_pending[i] = 0;
+            if (wrapper >= 0x80000000u && wrapper < 0x80800000u && (wrapper & 3) == 0) {
+                camera_cut(*(u32*)wrapper);
+            }
+        }
+    }
 }

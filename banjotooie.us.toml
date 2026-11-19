@@ -230,6 +230,18 @@ func = "func_800DE498"
 before_vram = 0x800DF238
 text = "TOOIE_GUEST_CALL(tooie_model_root_end, MEM_W(0xF8, ctx->r29), 0);"
 
+# Pod cameras' cuts (patches/camera_identity.c): a pod switches mode (its
+# state in a0, the mode in a1), and later places its camera wrapper's camera
+# (the state in s0, the wrapper at sp+0x34) after func_8010FE14.
+[[patches.hook]]
+func = "ncpod_entrypoint_12"
+text = "TOOIE_GUEST_CALL(tooie_pod_mode, ctx->r4, ctx->r5);"
+
+[[patches.hook]]
+func = "ncpod_entrypoint_14"
+before_vram = 0x8080075C
+text = "TOOIE_GUEST_CALL(tooie_pod_applied, ctx->r16, MEM_W(0x34, ctx->r29));"
+
 # The DSP synthesizer (rt64-3ds src/platform/dsp_synth.h, main_3ds.cpp's
 # desc.synth): each n_audio entry point tells the 3DS what the game asked of
 # its synthesizer, which then plays the voices on DSP channels instead of

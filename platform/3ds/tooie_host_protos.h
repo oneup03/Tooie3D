@@ -27,17 +27,17 @@ void tooie_preempt_point(uint8_t* rdram, recomp_context* ctx);
 // Calls a patch function (RecompiledPatches) from a hook's text with two
 // arguments, every register of the hooked function kept as it was: the patch
 // follows the MIPS calling convention, which lets it change the temporaries
-// the hooked function may still hold.
+// the hooked function may still hold. It declares the patch function itself,
+// so a new hook does not change this header (which every generated file
+// includes).
 #define TOOIE_GUEST_CALL(fn, a0, a1) do { \
+    extern void fn(uint8_t*, recomp_context*); \
     recomp_context tooie_saved_ = *ctx; \
     ctx->r4 = (a0); \
     ctx->r5 = (a1); \
     fn(rdram, ctx); \
     *ctx = tooie_saved_; \
 } while (0)
-// The models' root groups (patches/model_identity.c).
-void tooie_model_root_begin(uint8_t* rdram, recomp_context* ctx);
-void tooie_model_root_end(uint8_t* rdram, recomp_context* ctx);
 // The DSP synthesizer's hooks on n_audio (rt64-3ds src/platform/dsp_synth.h).
 void recomp3ds_synth_hook(uint8_t* rdram, void* ctx, int which);
 int recomp3ds_synth_skip_build(uint8_t* rdram, uint32_t synth, int32_t len, uint32_t list_end);
