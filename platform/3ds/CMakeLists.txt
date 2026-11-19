@@ -11,7 +11,23 @@ project(Tooie3D LANGUAGES C CXX ASM)
 set(TOOIE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 set(RT64_3DS_DIR "${TOOIE_ROOT}/lib/rt64-3ds" CACHE PATH "rt64-3ds checkout")
 set(RT64_3DS_NMR_DIR "${TOOIE_ROOT}/lib/N64ModernRuntime")
+# 32-bit N64 registers (N64Recomp's recomp.h, RECOMP_GPR32): the ARM11's own
+# width, so each register operation in the recompiled code is one instruction
+# instead of two, and the code is smaller. The game's only code holding 64-bit
+# values in registers is stubbed in banjotooie.us.toml (the boot segment's
+# unused long long helpers) or redone in patches/gpr32_patches.c. Everything
+# that sees recomp_context must agree, hence the whole build;
+# rt64_3ds_check_gpr32 below fails the configure step should the generated
+# code ever gain such an instruction. TOOIE_GPR32=OFF builds with 64-bit
+# registers, for comparison.
+option(TOOIE_GPR32 "32-bit N64 registers (RECOMP_GPR32)" ON)
+if(TOOIE_GPR32)
+    add_compile_definitions(RECOMP_GPR32=1)
+endif()
 add_subdirectory("${RT64_3DS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/rt64-3ds")
+if(TOOIE_GPR32)
+    rt64_3ds_check_gpr32("${TOOIE_ROOT}/RecompiledFuncs" "${TOOIE_ROOT}/RecompiledPatches")
+endif()
 
 # The generated game code. tooie_host_protos.h makes the originals weak so the
 # patched functions in RecompiledPatches replace them (GCC's RECOMP_FUNC is

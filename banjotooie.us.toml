@@ -80,6 +80,26 @@ stubs = [
     "boot___osEPiRawReadIo",
     "boot___osSetGlobalIntMask",
     "boot_osYieldThread",
+    # The boot segment's long long helpers, never called. Like the four below
+    # they hold 64-bit values in registers, which the 32-bit registers of the
+    # build (RECOMP_GPR32, platform/3ds/CMakeLists.txt) can't; core1's copies
+    # are the runtime's.
+    "boot___ll_div",
+    "boot___ll_lshift",
+    "boot___ll_mod",
+    "boot___ll_mul",
+    "boot___ll_rem",
+    "boot___ll_rshift",
+    "boot___ull_div",
+    "boot___ull_divremi",
+    "boot___ull_rem",
+    "boot___ull_rshift",
+    # core1's 8-byte copy and the random generator's 64-bit seed, done with
+    # 32-bit operations in patches/gpr32_patches.c.
+    "aligned8_memcpy",
+    "func_80116850",
+    "func_80116898",
+    "func_801168AC",
 ]
 
 # The gz debug overlay's wait_one_frame has the name of a runtime function.

@@ -227,6 +227,14 @@ int main(int argc, char** argv) {
     desc.render.frame_interpolation = true;
     desc.render.double_eyes = true;
     desc.render.early_drawn = true;
+    // The renderer's own cut test (a camera that jumps from near rest) is a
+    // backstop here: the patches give a camera a new id at each cut the game
+    // makes (camera_identity.c). At its default of 5 units it took every
+    // start of the camera for one, several a second, each a dropped
+    // in-between (Azahar, Spiral Mountain, 2026-11-19: walks starting at 7-10
+    // units a list from under 1, the C buttons' swings at 130-250 from under
+    // 16). 500 is twice the fastest swing.
+    desc.render.cut_min_jump = 500.0f;
     // The GPU's share of a frame, as all the other ports have it (the
     // console showed Banjo-Kazooie's and DK64's busiest scenes GPU-bound
     // with 3D on): 16-bit eye depth (the N64's own is 18-bit), I and IA
