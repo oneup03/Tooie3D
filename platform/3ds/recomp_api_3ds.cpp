@@ -17,6 +17,8 @@
 #include "ultramodern/ultramodern.hpp"
 #include "ultramodern/error_handling.hpp"
 #include "ovl_patches.hpp"
+#include "tooie_options.h"
+#include "recomp3ds.h"
 
 // librecomp/src/overlays.cpp: an overlay's section mapped by its position
 // in overlay_sections_by_index (the game's overlay index - 1).
@@ -220,6 +222,31 @@ extern "C" void tooie_overlay_unloading(uint8_t* rdram, recomp_context* ctx) {
 // wait for the runtime's gate (which a 3DS host may keep shut).
 extern "C" void tooie_preempt_point(uint8_t* rdram, recomp_context* /*ctx*/) {
     ultramodern::ultramodern_preempt(rdram);
+}
+
+// ---------------------------------------------------------------------------
+// The game options (include/tooie_options.h; main_3ds.cpp's menu rows)
+
+extern int g_tooie_options[TOOIE_OPT_COUNT];   // main_3ds.cpp
+
+// s32 tooie_option(u32 id): an option's value, for the patches.
+extern "C" void tooie_option(uint8_t* /*rdram*/, recomp_context* ctx) {
+    const uint32_t id = (uint32_t)ctx->r4;
+    // The warp row acts once the menu is closed: stepping through its places
+    // would warp at each one.
+    if (id == TOOIE_OPT_WARP && recomp3ds::settings_menu_open()) {
+        ctx->r2 = 0;
+        return;
+    }
+    ctx->r2 = id < TOOIE_OPT_COUNT ? g_tooie_options[id] : 0;
+}
+
+// void tooie_option_clear(u32 id): a one-shot option (the warp) done.
+extern "C" void tooie_option_clear(uint8_t* /*rdram*/, recomp_context* ctx) {
+    const uint32_t id = (uint32_t)ctx->r4;
+    if (id < TOOIE_OPT_COUNT) {
+        g_tooie_options[id] = 0;
+    }
 }
 
 // s32 rom_read_word(u32 address, u32* out): a ROM word through the PI's

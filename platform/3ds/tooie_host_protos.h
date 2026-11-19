@@ -38,6 +38,17 @@ void tooie_preempt_point(uint8_t* rdram, recomp_context* ctx);
     fn(rdram, ctx); \
     *ctx = tooie_saved_; \
 } while (0)
+// The same, giving back the patch function's return value ($v0).
+#define TOOIE_GUEST_RET(fn, a0, a1) ({ \
+    extern void fn(uint8_t*, recomp_context*); \
+    recomp_context tooie_saved_ = *ctx; \
+    ctx->r4 = (a0); \
+    ctx->r5 = (a1); \
+    fn(rdram, ctx); \
+    gpr tooie_ret_ = ctx->r2; \
+    *ctx = tooie_saved_; \
+    tooie_ret_; \
+})
 // The DSP synthesizer's hooks on n_audio (rt64-3ds src/platform/dsp_synth.h).
 void recomp3ds_synth_hook(uint8_t* rdram, void* ctx, int which);
 int recomp3ds_synth_skip_build(uint8_t* rdram, uint32_t synth, int32_t len, uint32_t list_end);

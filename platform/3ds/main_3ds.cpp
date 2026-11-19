@@ -17,6 +17,7 @@ extern "C" {
 #include "rt64_3ds.h"
 #include "ovl_patches.hpp"
 #include "tooie_projection_ids.h"
+#include "tooie_options.h"
 #include "librecomp/rsp.hpp"
 #include "ultramodern/ultra64.h"
 
@@ -24,6 +25,12 @@ extern "C" void recomp_entrypoint(uint8_t* rdram, recomp_context* ctx);
 gpr get_entrypoint_address();
 extern RspUcodeFunc n_aspMain;
 void tooie_on_init(uint8_t* rdram, recomp_context* ctx);     // recomp_api_3ds.cpp
+
+// The game options' values (include/tooie_options.h): the menu's rows set
+// them, the patches read them (tooie_option, recomp_api_3ds.cpp). Quick
+// start is on by default, the rest off.
+static_assert(TOOIE_OPT_QUICK_START == 0, "quick start first");
+int g_tooie_options[TOOIE_OPT_COUNT] = { 1 };
 
 namespace {
 
@@ -79,6 +86,57 @@ const rt64_3ds::StereoRule kStereoRules[] = {
       ProjKind::Any, StereoClass::Hud },
 };
 
+// The game's own options (include/tooie_options.h), read by the patches
+// through tooie_option() (recomp_api_3ds.cpp): quality of life on the Game
+// page, the Talon Trot on the Controls page, the cheats on the Mods page.
+const char* const kOffOn[] = { "Off", "On" };
+const char* const kTextSpeedNames[] = { "Normal", "Twice", "4 times", "Page at once" };
+const char* const kTransitionNames[] = { "Normal", "Fast", "Instant" };
+const char* const kTrotNames[] = { "Hold Z", "Press Z again" };
+#define WARP_NAME(name, map, exit) name,
+const char* const kWarpNames[] = { "-", TOOIE_WARP_PLACES(WARP_NAME) };
+constexpr int kWarpCount = sizeof(kWarpNames) / sizeof(kWarpNames[0]) - 1;
+#define CHEATO_NAME(name, flag) name,
+const char* const kCheatoNames[] = { TOOIE_CHEATOS(CHEATO_NAME) };
+constexpr int kCheatoCount = sizeof(kCheatoNames) / sizeof(kCheatoNames[0]);
+static_assert(TOOIE_OPT_CHEATO_FIRST + kCheatoCount == TOOIE_OPT_COUNT, "an option per Cheato code");
+
+const MenuOption kFixedOptions[] = {
+    { "quick_start", "Skip logos with START", 0, 1, &g_tooie_options[TOOIE_OPT_QUICK_START], kOffOn },
+    { "text_speed", "Text speed", 0, 3, &g_tooie_options[TOOIE_OPT_TEXT_SPEED], kTextSpeedNames },
+    { "transitions", "Level transitions", 0, 2, &g_tooie_options[TOOIE_OPT_TRANSITIONS], kTransitionNames },
+    // A one-shot: back to "-" once the game has warped (or could not).
+    { "warp", "Warp to", 0, kWarpCount, &g_tooie_options[TOOIE_OPT_WARP], kWarpNames },
+    { "talon_trot_toggle", "Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_TROT_TOGGLE], kTrotNames,
+      nullptr, PageControls },
+    { "cheat_eggs", "Infinite eggs", 0, 1, &g_tooie_options[TOOIE_OPT_INF_EGGS], kOffOn, nullptr, PageMods },
+    { "cheat_feathers", "Infinite feathers", 0, 1, &g_tooie_options[TOOIE_OPT_INF_FEATHERS], kOffOn, nullptr, PageMods },
+    { "cheat_glowbos", "Infinite Glowbos", 0, 1, &g_tooie_options[TOOIE_OPT_INF_GLOWBOS], kOffOn, nullptr, PageMods },
+    { "cheat_ice_keys", "Infinite ice keys", 0, 1, &g_tooie_options[TOOIE_OPT_INF_ICE_KEYS], kOffOn, nullptr, PageMods },
+    { "cheat_all_moves", "All moves learned", 0, 1, &g_tooie_options[TOOIE_OPT_ALL_MOVES], kOffOn, nullptr, PageMods },
+    { "cheat_stop_n_swop", "Stop 'n' Swop eggs", 0, 1, &g_tooie_options[TOOIE_OPT_STOP_N_SWOP], kOffOn, nullptr, PageMods },
+};
+constexpr int kFixedCount = sizeof(kFixedOptions) / sizeof(kFixedOptions[0]);
+
+// The rows: the fixed ones, then a row per Cheato code (key "cheato_<code>",
+// label "Cheato: <CODE>"), built at start.
+MenuOption g_options[kFixedCount + kCheatoCount];
+std::string g_cheato_keys[kCheatoCount], g_cheato_labels[kCheatoCount];
+
+void build_options() {
+    for (int i = 0; i < kFixedCount; i++) {
+        g_options[i] = kFixedOptions[i];
+    }
+    for (int i = 0; i < kCheatoCount; i++) {
+        std::string lower = kCheatoNames[i];
+        for (char& c : lower) c = (char)tolower((unsigned char)c);
+        g_cheato_keys[i] = "cheato_" + lower;
+        g_cheato_labels[i] = std::string("Cheato: ") + kCheatoNames[i];
+        g_options[kFixedCount + i] = MenuOption{ g_cheato_keys[i].c_str(), g_cheato_labels[i].c_str(), 0, 1,
+            &g_tooie_options[TOOIE_OPT_CHEATO_FIRST + i], kOffOn, nullptr, PageMods };
+    }
+}
+
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.
 RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
     switch (task->t.type) {
@@ -123,6 +181,9 @@ int main(int argc, char** argv) {
     desc.get_game_thread_name = get_game_thread_name;
     desc.button_map = kButtons;
     desc.button_map_count = sizeof(kButtons) / sizeof(kButtons[0]);
+    build_options();
+    desc.menu_options = g_options;
+    desc.menu_option_count = sizeof(g_options) / sizeof(g_options[0]);
 
     desc.render.game_name = "Banjo-Tooie";
     // The game's framebuffer (lib/bt-decomp/include/gfx.h).

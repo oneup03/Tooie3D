@@ -35,6 +35,28 @@ falls back to the console's own firmware at `sdmc:/3ds/dspfirm.cdc`: dump
 that once with Luma3DS (the Rosalina menu, L + D-pad down + SELECT, then
 Miscellaneous options > Dump DSP firmware).
 
+## Options
+
+SELECT opens the settings menu on the touch screen (the D-pad chooses and
+changes; SELECT closes it). Besides the 3D, controls and frame rate, the game
+has its own rows:
+
+- **Game page:** *Skip logos with START* (on: START during the boot logos goes
+  straight to the file select), *Text speed* (twice, four times or a page at
+  once, for the dialogue boxes), *Level transitions* (fast or instant wipes
+  between areas) and *Warp to* (Spiral Mountain, the Isle o' Hags' areas or a
+  world's entrance; it warps once the menu is closed, while Banjo is in a
+  level).
+- **Controls page:** *Talon Trot*: *Press Z again* keeps the trot going after
+  Z (the L button) is let go, until Z is pressed again.
+- **Mods page, the cheats:** infinite eggs, feathers, Glowbos and ice keys;
+  all moves learned (the save keeps its own); the Stop 'n' Swop eggs; and each
+  of the Code Chamber's Cheato codes, as if typed there (turning a row off
+  undoes only what it turned on).
+
+The cheats and quality-of-life options follow Banjo Re-Tooie's, the Talon
+Trot toggle the Scurvy Dog port's.
+
 ## AI use
 
 The port's code is written with AI assistance (Claude), directed and tested

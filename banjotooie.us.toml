@@ -242,6 +242,34 @@ func = "ncpod_entrypoint_14"
 before_vram = 0x8080075C
 text = "TOOIE_GUEST_CALL(tooie_pod_applied, ctx->r16, MEM_W(0x34, ctx->r29));"
 
+# The menu's game options (patches/game_tick.c, cheats.c,
+# text_and_transitions.c). The game's state update, once a frame on the game
+# thread between frames: quick start, the level warp and the cheats.
+[[patches.hook]]
+func = "func_800A7D84"
+before_vram = 0x800A7D84
+text = "TOOIE_GUEST_CALL(tooie_game_tick, 0, 0);"
+
+[[patches.hook]]
+# A text box's print timer (+0x1D4 of the box in $s0) has just been advanced
+# by the frame time in $f0.
+func = "gczoombox_entrypoint_4"
+before_vram = 0x808020EC
+text = "TOOIE_GUEST_CALL(tooie_text_timer_advanced, ctx->r16, ctx->f0.u32l);"
+
+[[patches.hook]]
+# A screen wipe's update ($a3) with the frame time in $f0 and $f2, both of
+# which its timer may take: multiplied by the patch's factor.
+func = "gctransitionDll_entrypoint_9"
+before_vram = 0x80800A78
+text = "{ int32_t k = (int32_t)TOOIE_GUEST_RET(tooie_transition_frame, ctx->r7, 0); if (k > 1) { ctx->f0.fl *= (float)k; ctx->f2.fl *= (float)k; } }"
+
+[[patches.hook]]
+# A wipe's animation ($s0's +0x2C) has just been given its length.
+func = "func_808000D8_gctransitionDll"
+before_vram = 0x808001D0
+text = "TOOIE_GUEST_CALL(tooie_transition_anim_length, ctx->r16, 0);"
+
 # The DSP synthesizer (rt64-3ds src/platform/dsp_synth.h, main_3ds.cpp's
 # desc.synth): each n_audio entry point tells the 3DS what the game asked of
 # its synthesizer, which then plays the voices on DSP channels instead of
