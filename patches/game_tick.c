@@ -62,14 +62,16 @@ static void warp_tick(void) {
 // from that count, but the frame is still shown at the map's VI divisor:
 // recorded mostly at 3 VIs a frame (an N64 lagging) on maps that ask for 2,
 // a demo ran half again as fast as it should once the 3DS kept up with the
-// divisor. While one plays, each frame waits for the VIs of its own time
-// (capped at 3, as the frame time is: 0.05 s), the game's divisor kept for
-// when it ends. The tick runs after the controllers are read and before
-// the frame is swapped (func_800123F4).
+// divisor. While one plays, each frame waits for the VIs it took when it
+// was recorded, the game's divisor kept for when it ends. That is the N64's
+// own pace, its lag included: a frame recorded at 4 or 5 VIs moves the game
+// on by 3 (the frame time's cap, 0.05 s) and takes them all, slower, as it
+// did there (paced to 3 instead, a demo ran 4-8% fast). The tick runs after
+// the controllers are read and before the frame is swapped (func_800123F4).
 
 extern u8 D_80127760;               // a demo playing (func_800A9CAC)
 extern s32 D_8007913C;              // the VI divisor the frame swap waits for
-f32 func_800D8FF8(void);            // the frame's time
+extern u32 D_8012C764;              // the frame's VIs as func_800D8FA0 took them (1..15)
 
 static s32 game_divisor = 2;        // the divisor the game last asked for
 static s32 demo_paced;              // a demo's pace in D_8007913C instead
@@ -82,8 +84,8 @@ RECOMP_PATCH void func_80015178(s32 divisor) {
 
 static void demo_pace_tick(void) {
     if (D_80127760 != 0) {
-        s32 vis = (s32)(func_800D8FF8() * 60.0f + 0.5f);
-        D_8007913C = vis < 1 ? 1 : vis > 3 ? 3 : vis;
+        s32 vis = (s32)D_8012C764;
+        D_8007913C = vis < 1 ? 1 : vis > 15 ? 15 : vis;
         demo_paced = 1;
     }
     else if (demo_paced) {

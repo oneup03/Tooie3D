@@ -193,8 +193,12 @@ int main(int argc, char** argv) {
     // frame it clears an 8-bit image at 0x3AB540, the screen's width, and
     // draws part of it back (the title screen's shadows). Rendered into GPU
     // textures; off, the interpreter took that image for the screen (it is
-    // as wide) and its clear to 0xFE painted the frame white.
+    // as wide) and its clear to 0xFE painted the frame white. That image is
+    // the shadow of Banjo in the air: his silhouette drawn from the world
+    // camera, flat on the ground, laid over the frame by two rectangles. In
+    // 3D those rectangles take the silhouette's depth, not the screen's.
     desc.render.render_to_texture = true;
+    desc.render.offscreen_overlay_depth = true;
     desc.render.rules = kStereoRules;
     desc.render.rule_count = sizeof(kStereoRules) / sizeof(kStereoRules[0]);
     desc.render.unclassified_persp = StereoClass::None;

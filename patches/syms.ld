@@ -4,3 +4,4 @@
 osWritebackDCache_recomp = 0x8F000000;   /* the runtime's (patches.h) */
 tooie_option = 0x8F000004;               /* the 3DS menu's game options (options.h) */
 tooie_option_clear = 0x8F000008;
+tooie_stereo_separation = 0x8F00000C;    /* the eyes' separation, for the view's widening (widescreen.c) */

@@ -9,6 +9,7 @@
 #include "patches.h"
 #include "rt64_extended_gbi.h"
 #include "frame_state.h"
+#include "widescreen.h"
 #include "../include/tooie_projection_ids.h"
 
 u32 tooie_frame_phase = TOOIE_PHASE_OUTSIDE;
@@ -62,18 +63,22 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
     tooie_frame_phase = TOOIE_PHASE_SCENE;
     tooie_sky_depth = 0;
     tooie_model_frame_begin();
+    // @recomp The views' widening for this frame, before func_800A8670 sets
+    // the views up (func_800C54F0: their cameras' aspects).
+    tooie_widening_frame();
 
     func_800A8670();
     func_800A9378();
     func_800F5184();
     func_800A8BA8(frame, arg1);
     // @recomp After the list's head: RT64's extended commands on, and the
-    // game's rate (60 over its VI divisor: 30, or 20 in some scenes), from
-    // which frame interpolation draws its in-betweens.
+    // game's rate (60 over its VI divisor: 30, or 20 in some scenes, as low
+    // as 4 in a demo's lag frames), from which frame interpolation draws
+    // its in-betweens.
     gEXEnable(frame->gfx++);
     {
         s32 divisor = func_80015184();
-        gEXSetRefreshRate(frame->gfx++, divisor >= 1 && divisor <= 4 ? 60 / divisor : 30);
+        gEXSetRefreshRate(frame->gfx++, divisor >= 1 && divisor <= 15 ? 60 / divisor : 30);
     }
     while (func_800A8BD4(frame, -1, arg1)) {
         func_800E9F20(func_800A89F8(), arg1);

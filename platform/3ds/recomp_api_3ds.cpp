@@ -19,6 +19,7 @@
 #include "ovl_patches.hpp"
 #include "tooie_options.h"
 #include "recomp3ds.h"
+#include "rt64_3ds.h"
 
 // librecomp/src/overlays.cpp: an overlay's section mapped by its position
 // in overlay_sections_by_index (the game's overlay index - 1).
@@ -247,6 +248,16 @@ extern "C" void tooie_option_clear(uint8_t* /*rdram*/, recomp_context* ctx) {
     if (id < TOOIE_OPT_COUNT) {
         g_tooie_options[id] = 0;
     }
+}
+
+// u32 tooie_stereo_separation(void): the per-eye separation the frames are
+// drawn with, an f32's bits (rt64_3ds::stereo_separation: a fraction of the
+// half width at infinity, 0 while 3D is off).
+extern "C" void tooie_stereo_separation(uint8_t* /*rdram*/, recomp_context* ctx) {
+    const float sep = rt64_3ds::stereo_separation();
+    uint32_t bits;
+    memcpy(&bits, &sep, sizeof(bits));
+    ctx->r2 = (int32_t)bits;
 }
 
 // s32 rom_read_word(u32 address, u32* out): a ROM word through the PI's
