@@ -321,3 +321,19 @@ if (recomp3ds_synth_skip_build(rdram, 0, (int32_t)MEM_W(0x4C, ctx->r29), (uint32
 """
 
 # Fixes in C are patches/*.c (patches.toml).
+
+# The Language row (patches/language.c). Load asset by id, before it fetches
+# the asset ($sp+0x30 holds the id; both ways in pass here): an asset the
+# patch gives in its place (game heap) is recorded as the loaded one at
+# L_800D5D0C, which takes it in $a3.
+[[patches.hook]]
+func = "func_800D5B34"
+before_vram = 0x800D5BF4
+text = "{ gpr p = TOOIE_GUEST_RET(tooie_asset_load, MEM_W(0x30, ctx->r29), 0); if (p != 0) { ctx->r7 = p; goto L_800D5D0C; } }"
+
+# A character's glyph (font in $a0, character in $a1): the title font's
+# accented capitals in a European language, else the game's own lookup.
+[[patches.hook]]
+func = "func_800D35D0"
+before_vram = 0x800D35D0
+text = "if (ctx->r4 == 1) { int32_t g = (int32_t)TOOIE_GUEST_RET(tooie_title_glyph, ctx->r4, ctx->r5); if (g != -2) { ctx->r2 = (gpr)g; return; } }"

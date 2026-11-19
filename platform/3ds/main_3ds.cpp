@@ -18,6 +18,7 @@ extern "C" {
 #include "ovl_patches.hpp"
 #include "tooie_projection_ids.h"
 #include "tooie_options.h"
+#include "tooie_language.h"
 #include "librecomp/rsp.hpp"
 #include "ultramodern/ultra64.h"
 
@@ -93,6 +94,10 @@ const char* const kOffOn[] = { "Off", "On" };
 const char* const kTextSpeedNames[] = { "Normal", "Twice", "4 times", "Page at once" };
 const char* const kTransitionNames[] = { "Normal", "Fast", "Instant" };
 const char* const kTrotNames[] = { "Hold Z", "Press Z again" };
+// Rare's translations need the player's European ROM in the folder
+// (tooie_language.cpp); without one the row says so.
+const char* const kLanguageNames[] = { "English", "French", "German", "Spanish" };
+const char* const kLanguageNamesNoRom[] = { "English", "No EU ROM", "No EU ROM", "No EU ROM" };
 #define WARP_NAME(name, map, exit) name,
 const char* const kWarpNames[] = { "-", TOOIE_WARP_PLACES(WARP_NAME) };
 constexpr int kWarpCount = sizeof(kWarpNames) / sizeof(kWarpNames[0]) - 1;
@@ -107,6 +112,9 @@ const MenuOption kFixedOptions[] = {
     { "transitions", "Level transitions", 0, 2, &g_tooie_options[TOOIE_OPT_TRANSITIONS], kTransitionNames },
     // A one-shot: back to "-" once the game has warped (or could not).
     { "warp", "Warp to", 0, kWarpCount, &g_tooie_options[TOOIE_OPT_WARP], kWarpNames },
+    // The game's text from the next time it loads it (the next conversation,
+    // menu or area).
+    { "language", "Language", 0, 3, &g_tooie_options[TOOIE_OPT_LANGUAGE], kLanguageNames },
     { "talon_trot_toggle", "Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_TROT_TOGGLE], kTrotNames,
       nullptr, PageControls },
     { "cheat_eggs", "Infinite eggs", 0, 1, &g_tooie_options[TOOIE_OPT_INF_EGGS], kOffOn, nullptr, PageMods },
@@ -124,8 +132,12 @@ MenuOption g_options[kFixedCount + kCheatoCount];
 std::string g_cheato_keys[kCheatoCount], g_cheato_labels[kCheatoCount];
 
 void build_options() {
+    const bool european = tooie_language::init("sdmc:/3ds/Tooie3D");
     for (int i = 0; i < kFixedCount; i++) {
         g_options[i] = kFixedOptions[i];
+        if (g_options[i].value == &g_tooie_options[TOOIE_OPT_LANGUAGE] && !european) {
+            g_options[i].names = kLanguageNamesNoRom;
+        }
     }
     for (int i = 0; i < kCheatoCount; i++) {
         std::string lower = kCheatoNames[i];

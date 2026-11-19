@@ -12,6 +12,9 @@ enum TooieOption {
     TOOIE_OPT_TRANSITIONS,      // 0 normal, 1 fast (4x), 2 instant (16x): the wipes of map changes
     TOOIE_OPT_TROT_TOGGLE,      // 1: Z again stops the Talon Trot (0: it lasts while Z is held)
     TOOIE_OPT_WARP,             // 0, else a place of TOOIE_WARP_PLACES + 1: warps there, then back to 0
+    // The game's text (patches/language.c): 0 the game's English, 1 French,
+    // 2 German, 3 Spanish, Rare's own from the player's European ROM.
+    TOOIE_OPT_LANGUAGE,
     // Cheats (patches/cheats.c).
     TOOIE_OPT_INF_EGGS,
     TOOIE_OPT_INF_FEATHERS,

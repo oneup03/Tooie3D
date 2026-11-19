@@ -45,6 +45,7 @@ endif()
 add_executable(Tooie3D
     main_3ds.cpp
     recomp_api_3ds.cpp
+    tooie_language.cpp
     "${TOOIE_ROOT}/rsp/n_aspMain.cpp"
     "${TOOIE_ROOT}/src/main/register_overlays.cpp"
     "${TOOIE_ROOT}/src/main/register_patches.cpp"
@@ -57,7 +58,7 @@ target_compile_options(Tooie3D PRIVATE -O2 -Wno-unused-parameter)
 # The audio microcode runs scalar on the ARM11 and is the hottest file.
 set_source_files_properties("${TOOIE_ROOT}/rsp/n_aspMain.cpp" PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")
 target_link_libraries(Tooie3D PRIVATE
-    recomp_3ds rt64_3ds RecompiledPatches RecompiledFuncs ultramodern librecomp citro3d ctru m)
+    recomp_3ds rt64_3ds RecompiledPatches RecompiledFuncs ultramodern librecomp citro3d ctru z m)
 target_link_options(Tooie3D PRIVATE "-Wl,-Map,${CMAKE_CURRENT_BINARY_DIR}/Tooie3D.map")
 rt64_3ds_check_patch_ram(Tooie3D "${TOOIE_ROOT}/patches/patches.map")
 # Bring-up: accept the display lists and draw nothing.

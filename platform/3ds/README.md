@@ -46,7 +46,7 @@ has its own rows:
   once, for the dialogue boxes), *Level transitions* (fast or instant wipes
   between areas) and *Warp to* (Spiral Mountain, the Isle o' Hags' areas or a
   world's entrance; it warps once the menu is closed, while Banjo is in a
-  level).
+  level), and *Language* (below).
 - **Controls page:** *Talon Trot*: *Press Z again* keeps the trot going after
   Z (the L button) is let go, until Z is pressed again.
 - **Mods page, the cheats:** infinite eggs, feathers, Glowbos and ice keys;
@@ -56,6 +56,21 @@ has its own rows:
 
 The cheats and quality-of-life options follow Banjo Re-Tooie's, the Talon
 Trot toggle the Scurvy Dog port's.
+
+### Language
+
+*Language* on the Game page shows the game's text (dialogue, menus, signs,
+level names) in Rare's own French, German or Spanish. Those translations are
+read from your own European (PAL) Banjo-Tooie, which goes in the same folder
+as the US one under any name ending in `.z64`, `.v64` or `.n64`, for example
+`sdmc:/3ds/Tooie3D/BanjoTooie-EU.z64`. The US ROM is still the game: only the
+European ROM's text and its title lettering (with the accented capitals) are
+read. Without a European ROM the row's languages say *No EU ROM*. A new
+language shows from the next time the game loads the text: the next
+conversation, menu or area. The title lettering (the pause menu, level names)
+takes its accents from the European ROM's lettering, which the game loads once
+a game is started: chosen in a game, the accented capitals show as plain ones
+until the next start.
 
 ## AI use
 
