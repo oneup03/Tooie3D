@@ -1,0 +1,11 @@
+# The title's attract mode, no input: its gameplay demos (a jungle path, an
+# icy level) at the game's 30 fps, for the stereo classes and the in-between
+# frames. Run with settings.ini's frame_cap=2 for "60 interp." and
+# azahar-run.sh -3 1 -d 100 for side-by-side eyes; each CAPTURE pair is two
+# lists in a row for dl_test's DL_PREV/DL_INTERP (with DL_RTT=1 DL_REF_RTT=1
+# DL_VI_ORIGINS=3bc480,3de240). About three minutes (-t 200).
+WHEN video shown at frame
+1700 SHOT jungle
+1800 CAPTURE pair
+2300 SHOT demo2
+2400 CAPTURE pair

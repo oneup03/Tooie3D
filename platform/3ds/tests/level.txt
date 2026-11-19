@@ -1,0 +1,25 @@
+# Load slot 1 (savegame.txt's save in Spiral Mountain) and play: stand,
+# walk, pause, unpause, turn, first person and back, with capture pairs. The
+# game is in Spiral Mountain about 45 s in. About five and a half minutes (-t 330).
+WHEN video shown at frame
+600 8 START
+800 8 START
+1000 6 A
+1200 6 A
+1900 SHOT standing
+1960 CAPTURE pair
+2300 150 STICK_UP
+2360 CAPTURE pair
+2400 SHOT walking
+2800 8 START
+3000 SHOT paused
+3060 CAPTURE pair
+3500 8 START
+3800 120 STICK_LEFT
+3840 CAPTURE pair
+3880 SHOT turning
+4200 8 X
+4300 SHOT first-person
+4360 CAPTURE pair
+4700 8 X
+5000 SHOT back
