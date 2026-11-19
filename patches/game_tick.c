@@ -54,8 +54,47 @@ static void warp_tick(void) {
     }
 }
 
+// ---- the attract demos at their recorded pace
+//
+// A demo (the attract mode's) plays a recording of 6-byte frames: the
+// stick, the buttons and the VIs the frame took when it was recorded. Its
+// player (func_8001608C, _glrecord_entrypoint_0) sets each frame's time
+// from that count, but the frame is still shown at the map's VI divisor:
+// recorded mostly at 3 VIs a frame (an N64 lagging) on maps that ask for 2,
+// a demo ran half again as fast as it should once the 3DS kept up with the
+// divisor. While one plays, each frame waits for the VIs of its own time
+// (capped at 3, as the frame time is: 0.05 s), the game's divisor kept for
+// when it ends. The tick runs after the controllers are read and before
+// the frame is swapped (func_800123F4).
+
+extern u8 D_80127760;               // a demo playing (func_800A9CAC)
+extern s32 D_8007913C;              // the VI divisor the frame swap waits for
+f32 func_800D8FF8(void);            // the frame's time
+
+static s32 game_divisor = 2;        // the divisor the game last asked for
+static s32 demo_paced;              // a demo's pace in D_8007913C instead
+
+// @recomp The decomp's (the VI divisor), the game's own request kept.
+RECOMP_PATCH void func_80015178(s32 divisor) {
+    game_divisor = divisor;
+    D_8007913C = divisor;
+}
+
+static void demo_pace_tick(void) {
+    if (D_80127760 != 0) {
+        s32 vis = (s32)(func_800D8FF8() * 60.0f + 0.5f);
+        D_8007913C = vis < 1 ? 1 : vis > 3 ? 3 : vis;
+        demo_paced = 1;
+    }
+    else if (demo_paced) {
+        D_8007913C = game_divisor;
+        demo_paced = 0;
+    }
+}
+
 void tooie_game_tick(void) {
     quick_start_tick();
     warp_tick();
     tooie_cheats_tick();
+    demo_pace_tick();
 }
