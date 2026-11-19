@@ -5,14 +5,16 @@ A New 3DS or New 2DS XL is the target; an Old 3DS or 2DS is best-effort.
 The renderer and platform layer are
 [rt64-3ds](https://github.com/oneup03/rt64-3ds) (`lib/rt64-3ds`).
 
-**Status: bring-up.** The game boots through its intro to the title screen
-in the Azahar emulator; it has not been tried on a console yet. Stereo 3D
-puts the world behind the screen, the sky at infinity and the 2D on the
-screen's plane; the game's sound plays on the DSP. "60 interp." draws
+**Status: bring-up.** In the Azahar emulator the game plays through its
+new-game intro into Spiral Mountain, with its pause menu, dialogue and
+first-person view; it has not been tried on a console yet. Stereo 3D puts
+the world behind the screen, the sky at infinity and the 2D (HUD, text,
+menus) on the screen's plane, and the game draws the full width of the
+5:3 screen. The game's sound plays on the DSP. "60 interp." draws
 in-between frames: the camera and the models are tagged (a camera's cuts
-are not blended; each bone is paired with itself), not yet tried on a
-console. There is no HUD placement on the touch screen or
-Old 3DS tuning yet.
+are not blended; each bone is paired with itself); not the default until
+it has been measured on a console. There is no HUD placement on the touch
+screen or Old 3DS tuning yet.
 
 ## Installing
 
