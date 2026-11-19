@@ -150,6 +150,15 @@ int main(int argc, char** argv) {
     desc.render.frame_interpolation = true;
     desc.render.double_eyes = true;
     desc.render.early_drawn = true;
+    // The GPU's share of a frame, as all the other ports have it (the
+    // console showed Banjo-Kazooie's and DK64's busiest scenes GPU-bound
+    // with 3D on): 16-bit eye depth (the N64's own is 18-bit), I and IA
+    // textures as LA8 (the same texels, half the size), and the frame's
+    // leading full-screen fill (Tooie's clear, every frame) done as the
+    // eyes' clear.
+    desc.render.eye_depth16 = true;
+    desc.render.intensity_textures16 = true;
+    desc.render.fill_clear = true;
     // The 8-bit image at 0x3AB540 (the characters' shadows, the title
     // screen's) is cleared and drawn anew in the frames that sample it, so
     // those keep their in-betweens, which draw their own.
