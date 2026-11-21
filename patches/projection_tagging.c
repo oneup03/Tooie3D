@@ -129,12 +129,28 @@ RECOMP_PATCH void func_800E44FC(Unkfunc_800E44FC* arg0) {
     gSPMatrix(arg0->unk0++, OS_K0_TO_PHYSICAL(arg0->unk4++), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
 }
 
-// @recomp Reloads the last view-projection under the group it was built with.
+// The scene's segment-8 reloads (func_800BC948, src/core2/1E95F80.c): two
+// static lists of 0x30 bytes at D_801282E0 + 0xC8, one a frame, each the
+// N64's six commands (a reload, one more, an end; a reload, an end). With
+// D_8012D508 set, the draws after reload the view-projection by calling
+// segment 8, which points at one of them. A group in them would run past
+// their end into the cube system's state (D_80128410), whose pointer the
+// heap's defrag then follows: a crash entering Jiggywiggy's Temple.
+extern u8 D_801282E0[];
+#define SEGMENT_RELOAD_LISTS (D_801282E0 + 0xC8)
+#define SEGMENT_RELOAD_LISTS_SIZE 0x60
+
+// @recomp Reloads the last view-projection under the group it was built with:
+// in front of the segment's call, or of the load itself, but none inside the
+// segment-8 lists, which have no room for one.
 RECOMP_PATCH void func_800E4640(Gfx** gfx) {
     if (D_8012D508 != 0) {
+        projection_group(gfx, viewproj_id, viewproj_interpolated);
         gSPDisplayList((*gfx)++, 0x08000000);
         return;
     }
-    projection_group(gfx, viewproj_id, viewproj_interpolated);
+    if ((u32)((u8*)*gfx - SEGMENT_RELOAD_LISTS) >= SEGMENT_RELOAD_LISTS_SIZE) {
+        projection_group(gfx, viewproj_id, viewproj_interpolated);
+    }
     gSPMatrix((*gfx)++, OS_K0_TO_PHYSICAL(D_8012D558), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 }

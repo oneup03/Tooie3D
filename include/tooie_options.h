@@ -5,12 +5,15 @@
 #define TOOIE_OPTIONS_H
 
 enum TooieOption {
-    // Quality of life (patches/game_tick.c, patches/text_and_transitions.c,
+    // Quality of life (patches/game_tick.c, patches/text_speed.c,
     // patches/talon_trot.c).
-    TOOIE_OPT_QUICK_START,      // 1: START during the boot logos goes to the file select
     TOOIE_OPT_TEXT_SPEED,       // 0 normal, 1 twice, 2 four times, 3 a page at once
-    TOOIE_OPT_TRANSITIONS,      // 0 normal, 1 fast (4x), 2 instant (16x): the wipes of map changes
     TOOIE_OPT_TROT_TOGGLE,      // 1: Z again stops the Talon Trot (0: it lasts while Z is held)
+    TOOIE_OPT_QUIET_TROT,       // 1: no squawk from Kazooie on the Talon Trot's and the Wading Boots' steps
+    // The camera (patches/analog_camera.c).
+    TOOIE_OPT_ANALOG_CAMERA,    // the C-Stick: 1 turns the camera, 2 the free camera (patches/free_camera.c); aims in first person
+    TOOIE_OPT_INVERT_CAMERA,    // third person's camera inverted: 1 left/right, 2 up/down (the free camera's), 3 both
+    TOOIE_OPT_INVERT_AIM,       // first person's aim inverted: 1 left/right, 2 up/down, 3 both
     TOOIE_OPT_WARP,             // 0, else a place of TOOIE_WARP_PLACES + 1: warps there, then back to 0
     // The game's text (patches/language.c): 0 the game's English, 1 French,
     // 2 German, 3 Spanish, Rare's own from the player's European ROM.
@@ -22,6 +25,9 @@ enum TooieOption {
     TOOIE_OPT_INF_ICE_KEYS,
     TOOIE_OPT_ALL_MOVES,        // every move counts as learned (the save keeps its own)
     TOOIE_OPT_STOP_N_SWOP,      // the blue and pink mystery eggs as if from Banjo-Kazooie
+    // Distances (patches/distance.c), for speed: 0 the game's own.
+    TOOIE_OPT_DRAW_DISTANCE,    // the models', the cubes' props' and the sprites' cut-offs, in percent
+    TOOIE_OPT_LEVEL_CUTOFF,     // the level's own geometry: a cut-off in the game's units along the view, 0 none
     TOOIE_OPT_CHEATO_FIRST,     // the Code Chamber's codes, in TOOIE_CHEATOS' order
     TOOIE_OPT_COUNT = TOOIE_OPT_CHEATO_FIRST + 11,
 };

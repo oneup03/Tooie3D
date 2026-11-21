@@ -1,4 +1,4 @@
-// The Talon Trot toggle (the Controls page's Talon Trot row): Z again stops
+// The Talon Trot toggle (the Mods page's Talon Trot row on Toggle): Z again stops
 // the trot instead of letting go of Z. On the 3DS, Z is the L button, held
 // with the hand that holds the console. Scurvy Dog's toggle
 // (tools/baseline/guest/minimum-host/talon_trot_toggle.c): bs_setState and
@@ -156,4 +156,28 @@ RECOMP_PATCH void func_800F86D8(void) {
             *entry = next;
         }
     }
+}
+
+// ---- Quiet Talon Trot (the Mods page's row; PunishedBigs' mod for
+// Banjo-Kazooie, in BanjoRecomp3D): Kazooie's squawk (sound 0x4433) on each
+// step, left and right at their two pitches, left out. The trot's
+// (asm/nonmatchings/overlays/bs/btrot/func_808000DC_bsbtrot.s, the Turbo
+// Trainers' trot too) and the Wading Boots' (blongleg/func_80800020_bsblongleg.s);
+// otherwise the asm's.
+extern void func_8009DE38(PlayerState*, s32 sfx, f32 pitch);
+
+// @recomp The trot's step squawk, unless Quiet Talon Trot is on.
+RECOMP_PATCH void func_808000DC_bsbtrot(PlayerState* self, s32 first) {
+    if (tooie_option(TOOIE_OPT_QUIET_TROT)) {
+        return;
+    }
+    func_8009DE38(self, 0x4433, first ? 0.96f : 1.04f);
+}
+
+// @recomp The Wading Boots' step squawk, likewise.
+RECOMP_PATCH void func_80800020_bsblongleg(PlayerState* self, s32 first) {
+    if (tooie_option(TOOIE_OPT_QUIET_TROT)) {
+        return;
+    }
+    func_8009DE38(self, 0x4433, first ? 0.88f : 0.96f);
 }

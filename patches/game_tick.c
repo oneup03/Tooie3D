@@ -5,8 +5,10 @@
 #include "options.h"
 
 void tooie_cheats_tick(void);   // cheats.c
+void tooie_hud_tick(void);      // hud_screen.c
 
 // ---- quick start: START during the boot logos goes to the file select
+// (always)
 //
 // The logos, the title's flight and the title screen are one map. The game
 // listens for START only once the title is up, and then asks for the file
@@ -28,8 +30,7 @@ static void quick_start_tick(void) {
         return;
     }
     start_wait = 0;
-    if (tooie_option(TOOIE_OPT_QUICK_START) && TOOIE_CURRENT_MAP == TOOIE_MAP_TITLE &&
-        TOOIE_MAP_CHANGE_PENDING == 0) {
+    if (TOOIE_CURRENT_MAP == TOOIE_MAP_TITLE && TOOIE_MAP_CHANGE_PENDING == 0) {
         func_800A7990(TOOIE_MAP_FILE_SELECT, 0, 1);
     }
 }
@@ -99,4 +100,5 @@ void tooie_game_tick(void) {
     warp_tick();
     tooie_cheats_tick();
     demo_pace_tick();
+    tooie_hud_tick();
 }

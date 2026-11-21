@@ -260,6 +260,46 @@ extern "C" void tooie_stereo_separation(uint8_t* /*rdram*/, recomp_context* ctx)
     ctx->r2 = (int32_t)bits;
 }
 
+// s32 tooie_hud_on_bottom(void): the HUD's counters are on the touch screen
+// (the Game page's HUD row), so patches/hud_screen.c keeps them shown there
+// through play.
+extern "C" void tooie_hud_on_bottom(uint8_t* /*rdram*/, recomp_context* ctx) {
+    ctx->r2 = recomp3ds::hud_on_bottom() ? 1 : 0;
+}
+
+// void tooie_right_stick(f32* x, f32* y): the C-Stick through the C-Stick
+// deadzone row, -1..1 (the analog camera, analog_camera.c).
+extern "C" void tooie_right_stick(uint8_t* rdram, recomp_context* ctx) {
+    float x = 0.0f, y = 0.0f;
+    recomp3ds::input_get_right_stick(&x, &y);
+    uint32_t xb, yb;
+    memcpy(&xb, &x, sizeof(xb));
+    memcpy(&yb, &y, sizeof(yb));
+    MEM_W(0, ctx->r4) = (int32_t)xb;
+    MEM_W(0, ctx->r5) = (int32_t)yb;
+}
+
+// void tooie_cstick_buttons(s32 on): whether the C-Stick presses the C
+// buttons (off while first person aims with it, analog_camera.c).
+extern "C" void tooie_cstick_buttons(uint8_t* /*rdram*/, recomp_context* ctx) {
+    recomp3ds::input_set_cstick_buttons((int32_t)ctx->r4 != 0);
+}
+
+// void recomp_error(const char* message): a patch found the game in a state
+// it can't go on from (patches/frame_lists.c): the message, then quit.
+extern "C" void recomp_error(uint8_t* rdram, recomp_context* ctx) {
+    char msg[160];
+    size_t n = 0;
+    const gpr str = ctx->r4;
+    for (; n + 1 < sizeof(msg) && MEM_B((int32_t)n, str) != 0; n++) {
+        msg[n] = (char)MEM_B((int32_t)n, str);
+    }
+    msg[n] = 0;
+    fprintf(stderr, "Banjo-Tooie: %s\n", msg);
+    ultramodern::error_handling::message_box(msg);
+    ULTRAMODERN_QUICK_EXIT();
+}
+
 // s32 rom_read_word(u32 address, u32* out): a ROM word through the PI's
 // I/O registers.
 extern "C" void rom_read_word(uint8_t* rdram, recomp_context* ctx) {

@@ -7,7 +7,9 @@
 // their address rather than a register. func_800E9F20 is Scurvy Dog's
 // (tools/baseline/guest/camera-candidate/camera_emitters.c).
 #include "patches.h"
+#include "options.h"
 #include "rt64_extended_gbi.h"
+#include "rt64_3ds_gbi.h"
 #include "frame_state.h"
 #include "widescreen.h"
 #include "../include/tooie_projection_ids.h"
@@ -51,6 +53,10 @@ void func_800D36A8(void);
 void func_800FFC90(void);
 void func_800A89BC(s32);
 s32 func_80015184(void);    // the VI manager's frame divisor (D_8007913C)
+s32 func_800C9510(void);    // a wipe (the gctransitionDll overlay) still running: the map change waits
+void tooie_frame_list_check(Gfx* end);   // frame_lists.c
+void tooie_distance_fog(Gfx** gfx);      // distance.c
+void tooie_analog_camera_frame(void);     // analog_camera.c
 
 // @recomp Builds the frame: each part's phase recorded before its call.
 RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
@@ -58,6 +64,9 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
     Mtx* mtx_start = frame->mtx;
     Vtx* vtx_start = frame->vtx;
 
+    // @recomp The C-Stick's C buttons for the frame's update just run
+    // (analog_camera.c).
+    tooie_analog_camera_frame();
     // @recomp A new frame, and its 3D scene.
     tooie_frame_epoch++;
     tooie_frame_phase = TOOIE_PHASE_SCENE;
@@ -80,6 +89,8 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
         s32 divisor = func_80015184();
         gEXSetRefreshRate(frame->gfx++, divisor >= 1 && divisor <= 15 ? 60 / divisor : 30);
     }
+    // @recomp The level cut-off's fog (distance.c).
+    tooie_distance_fog(&frame->gfx);
     while (func_800A8BD4(frame, -1, arg1)) {
         func_800E9F20(func_800A89F8(), arg1);
     }
@@ -106,9 +117,20 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
     func_800B7448(frame);
     tooie_frame_phase = TOOIE_PHASE_C940C;
     func_800C940C(frame, arg1);
+    // @recomp A frame the N64 never shows. With a map change asked for and
+    // no wipe holding it back any more (a wipe's time moves on as this frame
+    // draws it, so this is asked here, at the end), the next tick
+    // (func_800A7D84) changes the map, and func_800A76F4 then has the swap
+    // that would show this frame skipped (func_80015768): the screen keeps
+    // the frame before through the load.
+    if (TOOIE_MAP_CHANGE_PENDING != 0 && !func_800C9510()) {
+        gEX3DSFrameNotShown(frame->gfx++);
+    }
     tooie_frame_phase = TOOIE_PHASE_LIST_END;
     func_800E7EF4(frame);
     tooie_frame_phase = TOOIE_PHASE_OUTSIDE;
+    // @recomp The list within its buffer (frame_lists.c).
+    tooie_frame_list_check(frame->gfx);
 
     osWritebackDCache(mtx_start, (frame->mtx - mtx_start) * sizeof(Mtx));
     osWritebackDCache(vtx_start, (frame->vtx - vtx_start) * sizeof(Vtx));

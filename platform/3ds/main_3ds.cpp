@@ -1,9 +1,8 @@
 // Tooie3D: Banjo-Tooie recompiled, the Nintendo 3DS entry point.
 //
-// Bring-up: the game's identity, its RSP microcode, its overlays, the
-// buttons and the threads' names. The stereo classification, the HUD on the
-// touch screen, the DSP synthesizer and the settings menu's options come
-// later.
+// The game's identity, its RSP microcode, its overlays, the buttons, the
+// threads' names, the stereo classification, the HUD on the touch screen,
+// the DSP synthesizer and the settings menu's options.
 #include <cinttypes>
 #include <cstdio>
 #include <string>
@@ -28,10 +27,9 @@ extern RspUcodeFunc n_aspMain;
 void tooie_on_init(uint8_t* rdram, recomp_context* ctx);     // recomp_api_3ds.cpp
 
 // The game options' values (include/tooie_options.h): the menu's rows set
-// them, the patches read them (tooie_option, recomp_api_3ds.cpp). Quick
-// start is on by default, the rest off.
-static_assert(TOOIE_OPT_QUICK_START == 0, "quick start first");
-int g_tooie_options[TOOIE_OPT_COUNT] = { 1 };
+// them, the patches read them (tooie_option, recomp_api_3ds.cpp). Their
+// defaults are build_options'; the rest are off.
+int g_tooie_options[TOOIE_OPT_COUNT] = {};
 
 namespace {
 
@@ -87,13 +85,27 @@ const rt64_3ds::StereoRule kStereoRules[] = {
       ProjKind::Any, StereoClass::Hud },
 };
 
+// The touch-screen HUD's background (RenderDesc::hud_bottom_background):
+// Banjo-Kazooie's port's darkened jiggy-puzzle image, 320x240 RGB565
+// (CMakeLists.txt).
+__asm__(".section .rodata\n.balign 4\ntooie_hud_background:\n.incbin \"" TOOIE_HUD_BACKGROUND "\"\n.previous\n");
+extern "C" const uint16_t tooie_hud_background[320 * 240];
+
 // The game's own options (include/tooie_options.h), read by the patches
 // through tooie_option() (recomp_api_3ds.cpp): quality of life on the Game
-// page, the Talon Trot on the Controls page, the cheats on the Mods page.
+// page, the camera on the Controls page, the language, the warp, the Talon
+// Trot's rows and the cheats on the Mods page.
 const char* const kOffOn[] = { "Off", "On" };
 const char* const kTextSpeedNames[] = { "Normal", "Twice", "4 times", "Page at once" };
-const char* const kTransitionNames[] = { "Normal", "Fast", "Instant" };
-const char* const kTrotNames[] = { "Hold Z", "Press Z again" };
+const char* const kTrotNames[] = { "Hold", "Toggle" };
+const char* const kInvertNames[] = { "Off", "Left/right", "Up/down", "Both" };
+const char* const kAnalogCameraNames[] = { "Off", "Turn", "Free" };
+
+// The analog camera turns from the C-Stick's left and right itself
+// (patches/analog_camera.c): they press no C buttons while it is on.
+void on_analog_camera(int v) {
+    recomp3ds::input_set_cstick_sides(v == 0);
+}
 // Rare's translations need the player's European ROM in the folder
 // (tooie_language.cpp); without one the row says so.
 const char* const kLanguageNames[] = { "English", "French", "German", "Spanish" };
@@ -107,22 +119,44 @@ constexpr int kCheatoCount = sizeof(kCheatoNames) / sizeof(kCheatoNames[0]);
 static_assert(TOOIE_OPT_CHEATO_FIRST + kCheatoCount == TOOIE_OPT_COUNT, "an option per Cheato code");
 
 const MenuOption kFixedOptions[] = {
-    { "quick_start", "Skip logos with START", 0, 1, &g_tooie_options[TOOIE_OPT_QUICK_START], kOffOn },
     { "text_speed", "Text speed", 0, 3, &g_tooie_options[TOOIE_OPT_TEXT_SPEED], kTextSpeedNames },
-    { "transitions", "Level transitions", 0, 2, &g_tooie_options[TOOIE_OPT_TRANSITIONS], kTransitionNames },
-    // A one-shot: back to "-" once the game has warped (or could not).
-    { "warp", "Warp to", 0, kWarpCount, &g_tooie_options[TOOIE_OPT_WARP], kWarpNames },
-    // The game's text from the next time it loads it (the next conversation,
-    // menu or area).
-    { "language", "Language", 0, 3, &g_tooie_options[TOOIE_OPT_LANGUAGE], kLanguageNames },
+    // The Controls page: the camera, on a New 3DS (an Old 3DS has no
+    // C-Stick): the C-Stick turning it (patches/analog_camera.c, Scurvy
+    // Dog's) or orbiting it (patches/free_camera.c, Banjo Re-Tooie's), and
+    // aiming in first person either way; first person's aim inverted from
+    // either stick.
+    { "analog_camera", "Analog camera", 0, 2, &g_tooie_options[TOOIE_OPT_ANALOG_CAMERA], kAnalogCameraNames,
+      on_analog_camera, PageControls, 1, nullptr, nullptr, true },
+    { "invert_camera", "Invert 3rd-person camera", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_CAMERA], kInvertNames,
+      nullptr, PageControls, 1, nullptr, nullptr, true },
+    { "invert_aim", "Invert 1st-person aim", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_AIM], kInvertNames, nullptr,
+      PageControls },
+    // The Mods page: first the game's text, from the next time it loads it
+    // (the next conversation, menu or area); then the warp, a one-shot (back
+    // to "-" once the game has warped, or could not; patches/game_tick.c).
+    { "language", "Language", 0, 3, &g_tooie_options[TOOIE_OPT_LANGUAGE], kLanguageNames, nullptr, PageMods },
+    { "warp", "Warp to", 0, kWarpCount, &g_tooie_options[TOOIE_OPT_WARP], kWarpNames, nullptr, PageMods },
+    // The Talon Trot (patches/talon_trot.c): Toggle (Scurvy Dog's: Z again
+    // stops it), and its squawk muted (PunishedBigs' Quiet Talon Trot, as in
+    // BanjoRecomp3D).
     { "talon_trot_toggle", "Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_TROT_TOGGLE], kTrotNames,
-      nullptr, PageControls },
+      nullptr, PageMods },
+    { "quiet_trot", "Quiet Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_QUIET_TROT], kOffOn, nullptr, PageMods },
     { "cheat_eggs", "Infinite eggs", 0, 1, &g_tooie_options[TOOIE_OPT_INF_EGGS], kOffOn, nullptr, PageMods },
     { "cheat_feathers", "Infinite feathers", 0, 1, &g_tooie_options[TOOIE_OPT_INF_FEATHERS], kOffOn, nullptr, PageMods },
     { "cheat_glowbos", "Infinite Glowbos", 0, 1, &g_tooie_options[TOOIE_OPT_INF_GLOWBOS], kOffOn, nullptr, PageMods },
     { "cheat_ice_keys", "Infinite ice keys", 0, 1, &g_tooie_options[TOOIE_OPT_INF_ICE_KEYS], kOffOn, nullptr, PageMods },
     { "cheat_all_moves", "All moves learned", 0, 1, &g_tooie_options[TOOIE_OPT_ALL_MOVES], kOffOn, nullptr, PageMods },
     { "cheat_stop_n_swop", "Stop 'n' Swop eggs", 0, 1, &g_tooie_options[TOOIE_OPT_STOP_N_SWOP], kOffOn, nullptr, PageMods },
+    // Distances, for speed (patches/distance.c): the models' and props'
+    // cut-offs in percent of the game's ("Game": its own; from 50%), and a
+    // cut-off for the level's own geometry, which has none, in the game's
+    // units ahead of the camera (from 3000), a fade into the sky always
+    // hiding it.
+    { "draw_distance_pct", "Draw distance", 0, 200, &g_tooie_options[TOOIE_OPT_DRAW_DISTANCE], nullptr,
+      nullptr, PageGame, 10, "%", "Game", false, 50 },
+    { "level_cutoff", "Level cut-off", 0, 30000, &g_tooie_options[TOOIE_OPT_LEVEL_CUTOFF], nullptr,
+      nullptr, PageGame, 1000, nullptr, "Off", false, 3000 },
 };
 constexpr int kFixedCount = sizeof(kFixedOptions) / sizeof(kFixedOptions[0]);
 
@@ -132,6 +166,11 @@ MenuOption g_options[kFixedCount + kCheatoCount];
 std::string g_cheato_keys[kCheatoCount], g_cheato_labels[kCheatoCount];
 
 void build_options() {
+    // The game's rows' defaults (settings.ini overrides): the free camera,
+    // first person's aim inverted up and down; the rest off, the distances
+    // the game's own.
+    g_tooie_options[TOOIE_OPT_ANALOG_CAMERA] = 2;
+    g_tooie_options[TOOIE_OPT_INVERT_AIM] = 2;
     const bool european = tooie_language::init("sdmc:/3ds/Tooie3D");
     for (int i = 0; i < kFixedCount; i++) {
         g_options[i] = kFixedOptions[i];
@@ -148,6 +187,24 @@ void build_options() {
             &g_tooie_options[TOOIE_OPT_CHEATO_FIRST + i], kOffOn, nullptr, PageMods };
     }
 }
+
+// Defaults for the library's rows, as BanjoRecomp3D's (the user's settings
+// on the console, 2026-11-20); settings.ini, once written, keeps what the
+// player chose.
+const MenuDefault kDefaults[] = {
+    { "separation", 50 },               // 3D depth
+    { "convergence_tenths", 100 },      // 10.0
+    { "stick_deadzone", 15 },           // percent
+    { "cstick_deadzone", 20 },          // percent
+    // C-Up is Banjo's first person: the C-Stick's up doesn't enter it (X and
+    // D-pad up still press C-Up); its up tilts the free camera anyway.
+    { "cstick_up", 0 },
+    // An Old 3DS: the distances the user tried there (2026-11-20, 25
+    // minutes of the game's demos and a few of play, the game's 20 fps held
+    // 90% of the time); a New 3DS keeps the game's own.
+    { "draw_distance_pct", 60, MenuDefault::Old3dsOnly },
+    { "level_cutoff", 4000, MenuDefault::Old3dsOnly },
+};
 
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.
 RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
@@ -196,6 +253,8 @@ int main(int argc, char** argv) {
     build_options();
     desc.menu_options = g_options;
     desc.menu_option_count = sizeof(g_options) / sizeof(g_options[0]);
+    desc.menu_defaults = kDefaults;
+    desc.menu_default_count = sizeof(kDefaults) / sizeof(kDefaults[0]);
 
     desc.render.game_name = "Banjo-Tooie";
     // The game's framebuffer (lib/bt-decomp/include/gfx.h).
@@ -211,16 +270,29 @@ int main(int argc, char** argv) {
     // 3D those rectangles take the silhouette's depth, not the screen's.
     desc.render.render_to_texture = true;
     desc.render.offscreen_overlay_depth = true;
+    // That shadow, drawn in the eyes instead of an image: the silhouette is
+    // a decal against the frame's depth, so on the N64 a rock or a step in
+    // its way cuts it; as an image it lay across them.
+    desc.render.shadow_mask_image = 0x3AB540;
     desc.render.rules = kStereoRules;
     desc.render.rule_count = sizeof(kStereoRules) / sizeof(kStereoRules[0]);
     desc.render.unclassified_persp = StereoClass::None;
     desc.render.unclassified_ortho = StereoClass::Hud;
     desc.render.hud_k_persp = 1.5455f;     // Banjo-Kazooie's perspective HUD shift
+    // The HUD's counters on the touch screen (patches/hud_screen.c marks
+    // them), the Game page's HUD row choosing, over Banjo-Kazooie's
+    // background.
+    desc.render.hud_on_bottom_supported = true;
+    desc.render.hud_bottom_background = tooie_hud_background;
+    // The player's touch buttons (the Controls page) there: the right half
+    // (x 176..319, y 56..199), below the honeycombs and the air, the other
+    // counters in a grid on the left (patches/hud_screen.c).
+    desc.touch_area_hud = { 22, 7, 18, 18 };
     // "60 interp." on the Frame rate row: in-between frames from the
     // projections' groups (patches/projection_tagging.c; a camera's id
     // changes when it is cut), the models' and bones' groups
     // (patches/model_identity.c) and the game's rate (patches/frame_draw.c).
-    // Not the default until it has been tried on a console. The in-betweens draw into eye
+    // Not the default: the game's own rate is (the Frame rate row). The in-betweens draw into eye
     // targets of their own, and the game hears a list drawn once it is read,
     // as Banjo-Kazooie's frame limiter needs (Tooie's scheduler is the same
     // engine's: to be measured on a console).
@@ -279,18 +351,29 @@ int main(int argc, char** argv) {
     // card if it does not fit.
     desc.rom_new3ds = recomp3ds::GameDesc::RomPlace::Memory;
     desc.rom_old3ds = recomp3ds::GameDesc::RomPlace::Auto;
+    // On an Old 3DS the 80MB CIA's heap (52.7 MB) holds the 32 MB ROM beside
+    // 12 MB of RDRAM (CMakeLists.txt) and the rest: 28 minutes of the
+    // demos and play with the ROM held peaked at 48.6 MB in use, 3.6 MB
+    // beyond the ROM and RDRAM (2026-11-20), so 6 MB of room. A .3dsx in the
+    // Homebrew Launcher's 64 MB streams it. Streamed, the cache is 16 MB:
+    // at the library's 2 MB the opening cinematic read 244 MB of the ROM in
+    // 11 minutes and waited 86 s for the card.
+    desc.rom_room_mb = 6;
+    desc.rom_cache_mb = 16;
 
-    // With two cores (an Old 3DS) the game takes core 0, which the
-    // application has whole, and the renderer, the audio task and the synth
-    // core 1's share, as Banjo-Kazooie's port has it: the game's own work is
-    // the larger load (on a New 3DS, 25-43% of core 0 in Spiral Mountain,
-    // the renderer's core less at 30 fps), and with the game on core 1
-    // Banjo-Kazooie made 90% of its audio and underran five times as often.
-    // settings.ini's dbg_cores=1 is the other layout, for comparison at the
-    // Old clock (dbg_old_clock=1). The lists' read on the game's core
-    // (two_cores_read_on_game_core) waits for a console: it pays only if the
-    // game waits for each list's read, as Banjo-Kazooie's does.
-    desc.two_cores_game_on_core0 = true;
+    // With two cores (an Old 3DS) the game takes core 1's share and the
+    // renderer, the audio task and the synth core 0, which the application
+    // has whole: the renderer is the larger load there. Measured on an Old
+    // 3DS over the same 25 minutes of the game's demos (2026-11-20/21, draw
+    // distance 60%, cut-off 4000): the game's 20 fps was met 90% of the
+    // time and its 30 fps 33%. With the game on core 0 and the renderer on
+    // core 1, core 1 ran at 85-93% (the opening cinematic); with the lists'
+    // read on core 0 beside the game (two_cores_read_on_game_core), 83% and
+    // 13%, core 0 full: Tooie's game works through each list's read, unlike
+    // Banjo-Kazooie's. Those two made more of the audio (seconds with an
+    // underrun 6% against 17.5%). settings.ini's dbg_cores=2 tries the game
+    // on core 0.
+    desc.two_cores_game_on_core0 = false;
 
 #ifdef TOOIE_NULL_RENDERER
     desc.null_renderer = true;

@@ -11,6 +11,12 @@ project(Tooie3D LANGUAGES C CXX ASM)
 set(TOOIE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 set(RT64_3DS_DIR "${TOOIE_ROOT}/lib/rt64-3ds" CACHE PATH "rt64-3ds checkout")
 set(RT64_3DS_NMR_DIR "${TOOIE_ROOT}/lib/N64ModernRuntime")
+# 12 MB of RDRAM rather than 16, as DK64's port: the N64's 8, the patches
+# (from 0x80801000, below 0x80A00000) and a 2 MB recomp heap, which Tooie
+# never used (an Old 3DS's opening cinematic: peak 0 of 6 MB). The 4 MB saved
+# lets an Old 3DS hold the 32 MB ROM in the CIA's 80 MB mode (main_3ds.cpp,
+# rom_room_mb) instead of reading it from the card.
+set(RT64_3DS_MEM_SIZE_MB 12)
 # 32-bit N64 registers (N64Recomp's recomp.h, RECOMP_GPR32): the ARM11's own
 # width, so each register operation in the recompiled code is one instruction
 # instead of two, and the code is smaller. The game's only code holding 64-bit
@@ -71,6 +77,12 @@ target_include_directories(Tooie3D PRIVATE
     "${TOOIE_ROOT}/RecompiledFuncs" "${TOOIE_ROOT}/RecompiledPatches"
     "${RT64_3DS_NMR_DIR}/N64Recomp/include" "${RT64_3DS_NMR_DIR}/thirdparty")
 target_compile_options(Tooie3D PRIVATE -O2 -Wno-unused-parameter)
+# The touch-screen HUD's background: Banjo-Kazooie's port's darkened
+# jiggy-puzzle image (BanjoRecomp3D platform/3ds), hud_background.png as the
+# raw little-endian RGB565 the renderer takes, built into main_3ds.cpp.
+set(TOOIE_HUD_BACKGROUND "${CMAKE_CURRENT_LIST_DIR}/hud_background.rgb565")
+target_compile_definitions(Tooie3D PRIVATE TOOIE_HUD_BACKGROUND="${TOOIE_HUD_BACKGROUND}")
+set_source_files_properties(main_3ds.cpp PROPERTIES OBJECT_DEPENDS "${TOOIE_HUD_BACKGROUND}")
 # The audio microcode runs scalar on the ARM11 and is the hottest file.
 set_source_files_properties("${TOOIE_ROOT}/rsp/n_aspMain.cpp" PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")
 target_link_libraries(Tooie3D PRIVATE
@@ -83,10 +95,13 @@ if(TOOIE_NULL_RENDERER)
     target_compile_definitions(Tooie3D PRIVATE TOOIE_NULL_RENDERER)
 endif()
 
-# The icon and the HOME Menu banner are the project's own art, not the game's
-# (none is committed yet): each is used once it is in place.
-set(TOOIE_TITLE "Tooie3D")
-set(TOOIE_DESCRIPTION "Banjo-Tooie recompiled for the 3DS")
+# No publisher. The icon is Banjo-ReTooie's (icons/app.png, at 48 x 48). The
+# banner: BanjoRecomp3D's golden Jiggy with a 2 pressed into each face, and
+# its sound (the band's entrance on the main theme), made by the tools in a
+# separate repository (3ds-banner-tools, examples/tooie); only their output
+# is here. Re-run CMake after adding or removing a file in cia/.
+set(TOOIE_TITLE "Banjo Tooie 3D")
+set(TOOIE_DESCRIPTION "Banjo-Tooie recompiled for 3DS")
 set(TOOIE_ICON "${CMAKE_CURRENT_LIST_DIR}/icon.png")
 set(TOOIE_ICON_ARGS)
 if(EXISTS "${TOOIE_ICON}")
