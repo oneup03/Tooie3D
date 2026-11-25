@@ -69,6 +69,32 @@ has its own rows:
   1st-person aim* likewise for first person's aim, from either stick (up and
   down by default). The C-Stick's dead zone is the *C-Stick deadzone* row's,
   and *C-Stick up* is off by default (X and D-pad up still press C-Up).
+- **Controls page, aiming.** Egg Aim's crosshair doesn't spring back to the
+  middle as the stick is let go, as the game's does: on the ground the
+  crosshair stays in the middle and the Circle Pad (or the C-Stick) turns
+  the view, as first person's look does, inverted as *Invert 1st-person aim*
+  says; where the camera is held still (the Saucer of Peril, the Code
+  Chamber) the stick moves the crosshair, which stays where it is left; and
+  where the view follows the player (flying, swimming, the submarine, Balloon
+  Burst) the stick steers and the gyro moves the crosshair, which steering
+  brings back to the middle. A shot leaves the crosshair where it is. *Gyro aim*
+  (200% by default, *Off* at 0) aims by turning the console, by that much of
+  its turn: first person's look and Egg Aim's view on the ground, and the
+  crosshair where the view follows the player or is held still. The gyro
+  follows the console whatever the invert rows say.
+  *Breegull Blaster*: *Strafe* (the default) has the Circle Pad walk and
+  strafe while the C-Stick (or the C buttons) turns and looks; on an Old
+  3DS, which has no C-Stick, the face buttons turn (Y, A) and look (X, B)
+  there, with A and B moved to the D-pad's up and down and to two buttons on
+  the touch screen. *Original* is the game's: the stick turns, C-Left and
+  C-Right strafe. Holding R to aim the crosshair is the game's either way.
+- **3D page:** *Gun convergence* places the Breegull Blaster's gun in depth
+  (1.1 by default; higher brings it further out of the screen). *Aiming eye*
+  (*Both* by default): while aiming (a crosshair or the Breegull Blaster),
+  *Left* or *Right* shows that eye the picture as the N64 drew it, the other
+  eye taking all of the 3D's shift, so the crosshair, Kazooie and the eggs
+  she fires line up in that eye as in the game (the Breegull Blaster fires
+  from the camera, so with both eyes shifted the eggs line up in neither).
 - **Mods page:** first *Language* (below), then *Warp to* (Spiral Mountain,
   the Isle o' Hags' areas or a world's entrance; it warps once the menu is closed, while Banjo is in a
   level), then the Talon Trot: *Talon Trot*: *Toggle* keeps the trot going
@@ -95,10 +121,10 @@ and the other counters line up in two columns on the left: the notes,
 jiggies and feathers, then the eggs. The right half is left to the touch
 buttons (the Controls page's *Touch button* rows). The pause screen's
 counters (honeycombs, notes, jiggies, the eggs and feathers whose moves are
-learned) stay up through play instead of sliding away after a few seconds.
-A counter that pops up in one of their places (a gold feather, a jinjo, a
-Glowbo) shows there as on the N64, and the usual one comes back once it has
-gone. Timers, the pause menu, dialogue, the egg aim and the transitions stay
+learned) stay up through play instead of sliding away after a few seconds,
+each in a place of its own: a gold feather no longer shows in the red
+feathers' place nor a jinjo in the jiggies', and the counters that pop up
+(a jinjo, a Glowbo) show below the others. Timers, the pause menu, dialogue, the egg aim and the transitions stay
 on the top screen.
 
 ### Language
@@ -109,7 +135,8 @@ read from your own European (PAL) Banjo-Tooie, which goes in the same folder
 as the US one under any name ending in `.z64`, `.v64` or `.n64`, for example
 `sdmc:/3ds/Tooie3D/BanjoTooie-EU.z64`. The US ROM is still the game: only the
 European ROM's text and its title lettering (with the accented capitals) are
-read. Without a European ROM the row's languages say *No EU ROM*. A new
+read, and each translated line goes where its English line is in the US game
+(Europe's credits and some of its menus are ordered differently). Without a European ROM the row's languages say *No EU ROM*. A new
 language shows from the next time the game loads the text: the next
 conversation, menu or area. The title lettering (the pause menu, level names)
 takes its accents from the European ROM's lettering, which the game loads once

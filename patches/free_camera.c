@@ -1,6 +1,7 @@
 // The free camera (the Controls page's Analog camera row on Free): the
-// C-Stick orbits the camera about Banjo, left and right, and tilts it, up
-// and down, as Banjo Re-Tooie's free camera does (Locme/Banjo-ReTooie,
+// C-Stick orbits the camera about Banjo (split up, about whichever of Banjo
+// and Kazooie is played), left and right, and tilts it, up and down, as
+// Banjo Re-Tooie's free camera does (Locme/Banjo-ReTooie,
 // src/gameplay/free_camera.cpp, GPL-3.0; its host C++ as C here, without its
 // mouse, gyro, photo mode, water camera and distance button). Once the stick
 // has been used the camera's yaw, height and aim are held in the world (kept
@@ -19,6 +20,16 @@
 // Banjo about Banjo in between, so the game's own camera logic (the dynamic
 // camera's own position +0x74 and rotation +0x80) goes on underneath and only
 // the picture moves.
+//
+// Whose: each player has a camera controller of their own (D_80127728, made
+// by func_800A907C; +0x1C the player, which the dynamic camera keeps at +0x68
+// and follows: func_801107B0, func_800F5A00, the player's +0xE4), and
+// func_800A8E9C steps them all. After a split-up Banjo's and Kazooie's both
+// run, and the view shows the camera of the character in control:
+// func_800F8128 sets D_801354DC and the view's camera together
+// (func_800A91A8). The free camera is that controller's alone, about that
+// character; the others are the game's. A switch lets the hold go, as the
+// game carries the camera over to the other character (func_801100E4).
 #include "patches.h"
 #include "options.h"
 
@@ -26,6 +37,7 @@ void tooie_right_stick(f32* x, f32* y);     // host (recomp_api_3ds.cpp)
 
 extern u8 D_80127760;       // an attract demo playing (game_tick.c)
 extern u32 D_80135490[8];   // the players' PlayerStates
+extern u32 D_801354DC;      // the character in control, an index into them (func_800F54E4)
 extern f32 func_800D8FF8(void);             // the frame's time, seconds
 // The camera's swept line test, as the game's camera uses it
 // (func_80113640): moves `to` back to where it first hits.
@@ -172,9 +184,11 @@ static struct {
     f32 look;           // look-up tilt: degrees the view is raised past the lowest eye
     f32 wall;           // the camera's distance as a share of the wanted one
     u16 map;
-} fc = { 0, 0.0f, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 0xFFFF };
+    s32 player;         // whose camera: the index into D_80135490
+} fc = { 0, 0.0f, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 0xFFFF, -1 };
 
-// Banjo's draw alpha, times this (func_80092258), as the camera comes close.
+// That player's draw alpha, times this (func_80092258), as the camera comes
+// close.
 static f32 player_fade = 1.0f;
 // The free camera has the C-Stick this frame (analog_camera.c: its C
 // buttons are kept from the game then).
@@ -189,17 +203,20 @@ void tooie_free_camera_snap(void) {
 
 // Player states in which the game has Banjo, not the player (ReTooie's
 // locked_state): none, first person's 0x98, signposts, talking, cutscenes,
-// and dead.
+// and dead. Kazooie alone has states of her own (D_80117F38): 0x93 is her
+// drone (bskazstill's, the game moving her), already ReTooie's; 0x8F her rest
+// (bskazstill's, bsrest's as the washer's 0x92) and 0x101 her death
+// (bskazdie) are added.
 static s32 locked_state(u32 s) {
     return s == 0 || s == 0x98 || s == 0x97 || s == 0x93 || s == 0x92 || s == 0x5D || s == 0x75 || s == 0x9A ||
-           s == 0x41;
+           s == 0x41 || s == 0x8F || s == 0x101;
 }
 
 // How high the camera is above the centre, as seen from it, in degrees.
-static f32 game_elevation(const f32 pos[3], const f32 banjo[3]) {
-    f32 dx = pos[0] - banjo[0];
-    f32 dy = pos[1] - (banjo[1] + PIVOT_HEIGHT);
-    f32 dz = pos[2] - banjo[2];
+static f32 game_elevation(const f32 pos[3], const f32 target[3]) {
+    f32 dx = pos[0] - target[0];
+    f32 dy = pos[1] - (target[1] + PIVOT_HEIGHT);
+    f32 dz = pos[2] - target[2];
     return fc_atan2(dy, fc_sqrt(dx * dx + dz * dz)) / DEG;
 }
 
@@ -224,15 +241,35 @@ static void free_camera_step(u8* ctl) {
     u8* dynamic = *(u8**)(ctl + 0x04);
     s16 mode = *(s16*)(ctl + 0x16);
     s32 updating = ctl[0x18] != 0 || ctl[0x19] != 0;
-    u8* player = (u8*)D_80135490[0];
-    f32* transform = valid_ptr(player) ? *(f32**)(player + 0xE4) : NULL;
+    s32 index = *(s32*)(ctl + 0x1C);
+    u8* player;
+    f32* transform;
     s32 on = tooie_option(TOOIE_OPT_ANALOG_CAMERA) == 2;
     s32 invert = tooie_option(TOOIE_OPT_INVERT_CAMERA);
     s32 gameplay, paused, stick, i;
     u32 player_state = 0;
-    f32 pos[3], rot[3], banjo[3];
+    f32 pos[3], rot[3], target[3];
     f32 sx = 0.0f, sy = 0.0f;
     f32 dt, fade = 1.0f;
+
+    // Another character's camera, not the one shown: the game's, and the
+    // hold kept. If the fade was that character's, they are whole again.
+    if (index < 0 || index >= 8 || (u32)index != D_801354DC) {
+        if (index == fc.player) {
+            player_fade = 1.0f;
+        }
+        return;
+    }
+    // Control has moved to this character: the game's camera (carried over)
+    // has it until the stick is used again.
+    if (index != fc.player) {
+        fc.active = 0;
+        fc.snap = 0;
+        fc.player = index;
+        player_fade = 1.0f;
+    }
+    player = (u8*)D_80135490[index];
+    transform = valid_ptr(player) ? *(f32**)(player + 0xE4) : NULL;
 
     gameplay = on && updating && mode == 2 && valid_ptr(camera) && valid_ptr(dynamic) && valid_ptr(transform);
     if (gameplay) {
@@ -257,7 +294,7 @@ static void free_camera_step(u8* ctl) {
     for (i = 0; i < 3; i++) {
         pos[i] = *(f32*)(camera + 0x00 + 4 * i);
         rot[i] = *(f32*)(camera + 0x18 + 4 * i);
-        banjo[i] = transform[i];
+        target[i] = transform[i];
     }
     dt = fc_clamp(func_800D8FF8(), 0.0f, 0.1f);
     tooie_right_stick(&sx, &sy);
@@ -272,8 +309,8 @@ static void free_camera_step(u8* ctl) {
     if (!fc.active && stick) {
         fc.active = 1;
         fc.yaw = rot[1];
-        fc.elevation = fc_clamp(game_elevation(pos, banjo), MIN_ELEVATION, MAX_ELEVATION);
-        fc.aim = fc_clamp(signed_degrees(rot[0]) + game_elevation(pos, banjo), MIN_AIM, MAX_AIM);
+        fc.elevation = fc_clamp(game_elevation(pos, target), MIN_ELEVATION, MAX_ELEVATION);
+        fc.aim = fc_clamp(signed_degrees(rot[0]) + game_elevation(pos, target), MIN_AIM, MAX_AIM);
         fc.zoom = 1.0f;
         fc.has_pivot = 0;
         fc.look = 0.0f;
@@ -286,8 +323,8 @@ static void free_camera_step(u8* ctl) {
     // meet, the game's camera has it again.
     if (fc.active && fc.snap) {
         f32 k = ease(EASE_RATE, dt);
-        f32 elevation = fc_clamp(game_elevation(pos, banjo), MIN_ELEVATION, MAX_ELEVATION);
-        f32 aim = fc_clamp(signed_degrees(rot[0]) + game_elevation(pos, banjo), MIN_AIM, MAX_AIM);
+        f32 elevation = fc_clamp(game_elevation(pos, target), MIN_ELEVATION, MAX_ELEVATION);
+        f32 aim = fc_clamp(signed_degrees(rot[0]) + game_elevation(pos, target), MIN_AIM, MAX_AIM);
         fc.yaw = wrap_degrees(fc.yaw + angle_delta(rot[1], fc.yaw) * k);
         fc.elevation += (elevation - fc.elevation) * k;
         fc.aim += (aim - fc.aim) * k;
@@ -318,7 +355,7 @@ static void free_camera_step(u8* ctl) {
         // The centre's height follows Banjo's with an ease (stairs don't
         // bob the camera); a jump past PIVOT_SNAP is a warp and snaps it,
         // and a long fall trails by at most that.
-        pivot_target = banjo[1] + PIVOT_HEIGHT;
+        pivot_target = target[1] + PIVOT_HEIGHT;
         if (!fc.has_pivot || fc_abs(pivot_target - fc.pivot_target) > PIVOT_SNAP) {
             fc.pivot_y = pivot_target;
         }
@@ -328,9 +365,9 @@ static void free_camera_step(u8* ctl) {
         }
         fc.pivot_target = pivot_target;
         fc.has_pivot = 1;
-        pivot[0] = banjo[0];
+        pivot[0] = target[0];
         pivot[1] = fc.pivot_y;
-        pivot[2] = banjo[2];
+        pivot[2] = target[2];
 
         // The game's offset from the centre, turned about the vertical to
         // the held yaw.
@@ -510,7 +547,7 @@ RECOMP_PATCH void func_8010FC38(u8* ctl) {
     }
 }
 
-// ---- Banjo's fade with the camera close
+// ---- the character's fade with the camera close
 
 extern s32 func_8009AD78(void* self, s32);
 extern s32 func_80093DF4(void* self, s32);
@@ -518,9 +555,11 @@ extern s32 func_800A89F8(void);
 extern s32 func_800A4C68(void* self);
 extern f32 _bainvisible_entrypoint_2(void* self, s32 own_view);
 
-// @recomp A player's draw alpha, times the free camera's fade. Otherwise the
-// asm's (asm/nonmatchings/core2/1E6B900/func_80092258.s: its conversion
-// truncates, as the FPU's rounding mode there).
+// @recomp A player's draw alpha, times the free camera's fade for the player
+// it follows (+0x184 the player's index; after a split-up the other
+// character stays whole). Otherwise the asm's
+// (asm/nonmatchings/core2/1E6B900/func_80092258.s: its conversion truncates,
+// as the FPU's rounding mode there).
 RECOMP_PATCH s32 func_80092258(u8* self) {
     u8* model = *(u8**)(self + 0x50);
     f32 alpha = model[0x88] != 0 ? (f32)model[0x8C] : (f32)model[0x14];
@@ -536,7 +575,7 @@ RECOMP_PATCH s32 func_80092258(u8* self) {
         alpha *= _bainvisible_entrypoint_2(self, own);
     }
     out = (s32)(u32)alpha & 0xFF;
-    if (player_fade < 1.0f) {
+    if (player_fade < 1.0f && *(s32*)(self + 0x184) == fc.player) {
         out = (s32)((f32)out * player_fade);
     }
     return out;

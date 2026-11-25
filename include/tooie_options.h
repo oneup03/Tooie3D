@@ -14,6 +14,11 @@ enum TooieOption {
     TOOIE_OPT_ANALOG_CAMERA,    // the C-Stick: 1 turns the camera, 2 the free camera (patches/free_camera.c); aims in first person
     TOOIE_OPT_INVERT_CAMERA,    // third person's camera inverted: 1 left/right, 2 up/down (the free camera's), 3 both
     TOOIE_OPT_INVERT_AIM,       // first person's aim inverted: 1 left/right, 2 up/down, 3 both
+    // Aiming by turning the console (tooie_gyro): percent of its turn, 0 off.
+    TOOIE_OPT_GYRO_AIM,
+    // The Breegull Blaster (patches/aim_controls.c): 0 the stick walks and
+    // strafes, the C-Stick and C buttons turn and look; 1 the game's own.
+    TOOIE_OPT_BLASTER_CONTROLS,
     TOOIE_OPT_WARP,             // 0, else a place of TOOIE_WARP_PLACES + 1: warps there, then back to 0
     // The game's text (patches/language.c): 0 the game's English, 1 French,
     // 2 German, 3 Spanish, Rare's own from the player's European ROM.

@@ -18,6 +18,8 @@
 #define TOOIE_PROJ_PERSP 0      // func_800E44FC: the camera's view-projection
 #define TOOIE_PROJ_SKY   1      // ... loaded by the sky draw (func_800BFD6C)
 #define TOOIE_PROJ_ORTHO 2      // func_800E42F0: the 2D projection
+#define TOOIE_PROJ_VIEWMODEL 3  // func_800E44FC for a player's first-person camera: its model
+                                // in first person (func_80093E18: the Breegull Blaster's Kazooie)
 
 // Phases: what func_800A73F4 is drawing.
 #define TOOIE_PHASE_SCENE      0   // the viewports' scenes (func_800E9F20), func_800A9AA4, func_800EB51C(3)

@@ -11,3 +11,5 @@ tooie_hud_on_bottom = 0x8F000018;        /* the HUD row: the counters on the tou
 recomp_error = 0x8F00001C;               /* a patch stops the game with a message (frame_lists.c) */
 tooie_right_stick = 0x8F000020;          /* the C-Stick, for the analog camera (analog_camera.c) */
 tooie_cstick_buttons = 0x8F000024;       /* whether the C-Stick presses C buttons (analog_camera.c) */
+tooie_gyro = 0x8F000028;                 /* the console's turn and tilt, for aiming (the Gyro aim row) */
+tooie_shooter_buttons = 0x8F00002C;      /* the Breegull Blaster's controls on: an Old 3DS's buttons (aim_controls.c) */

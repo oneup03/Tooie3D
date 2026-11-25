@@ -57,6 +57,7 @@ s32 func_800C9510(void);    // a wipe (the gctransitionDll overlay) still runnin
 void tooie_frame_list_check(Gfx* end);   // frame_lists.c
 void tooie_distance_fog(Gfx** gfx);      // distance.c
 void tooie_analog_camera_frame(void);     // analog_camera.c
+void tooie_aim_controls_frame(void);      // aim_controls.c
 
 // @recomp Builds the frame: each part's phase recorded before its call.
 RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
@@ -67,6 +68,7 @@ RECOMP_PATCH void func_800A73F4(s32 arg0, s32 arg1) {
     // @recomp The C-Stick's C buttons for the frame's update just run
     // (analog_camera.c).
     tooie_analog_camera_frame();
+    tooie_aim_controls_frame();
     // @recomp A new frame, and its 3D scene.
     tooie_frame_epoch++;
     tooie_frame_phase = TOOIE_PHASE_SCENE;

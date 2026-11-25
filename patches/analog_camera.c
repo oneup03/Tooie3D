@@ -13,6 +13,7 @@
 #include "common.h"
 #include "overlays/bs/state.h"
 #include "options.h"
+#include "aim_controls.h"
 
 void tooie_right_stick(f32* x, f32* y);     // host (recomp_api_3ds.cpp)
 void tooie_cstick_buttons(s32 on);          // host: the C-Stick presses C buttons
@@ -33,9 +34,20 @@ static s32 analog_stick(f32* x, f32* y) {
 }
 
 // First person aimed this frame from its update (func_808002A4_bafpctrl),
-// and what the host was last told.
+// or another aim from the C-Stick (tooie_aim_stick), and what the host was
+// last told.
 static s32 fp_aimed = 0;
 static s32 cstick_quiet = 0;
+
+// The C-Stick for an aim other than first person's look (aim_controls.c:
+// the Egg Aim cursor's camera, the Breegull Blaster): the analog camera's
+// stick, and as for first person its C buttons are off from the next frame.
+s32 tooie_aim_stick(f32* x, f32* y) {
+    if (tooie_option(TOOIE_OPT_ANALOG_CAMERA) && D_80127760 == 0) {
+        fp_aimed = 1;
+    }
+    return analog_stick(x, y);
+}
 
 // From the frame's draw (frame_draw.c), after the frame's update: while
 // first person aims, or the free camera has the stick, the C-Stick presses
@@ -125,7 +137,8 @@ extern void yaw_setIdeal(PlayerState*, f32);
 // @recomp First person's aim, an axis from the C-Stick while it is pushed
 // that way (Scurvy Dog's), else from the Circle Pad as ever, either inverted
 // by Invert 1st-person aim (1 left/right, 2 up/down, 3 both), at the game's
-// own speed and limits. Otherwise the asm's
+// own speed and limits; then the console's turn (the Gyro aim row), which
+// follows the console whatever Invert says. Otherwise the asm's
 // (asm/nonmatchings/overlays/ba/fpctrl/func_808002A4_bafpctrl.s).
 RECOMP_PATCH void func_808002A4_bafpctrl(PlayerState* self) {
     f32 rot[3];
@@ -163,6 +176,12 @@ RECOMP_PATCH void func_808002A4_bafpctrl(PlayerState* self) {
         }
         rot[0] = rot[0] - sy * speed * dt;
         rot[1] = rot[1] - sx * speed * dt;
+        if (D_80127760 == 0 && tooie_aim_player(self)) {
+            f32 right, up;
+            tooie_gyro(&right, &up);
+            rot[0] = rot[0] + TOOIE_PITCH_UP * up;
+            rot[1] = rot[1] - right;
+        }
         rot[2] = 0.0f;
         rot[0] = _bsdronelook_entrypoint_2(rot[0]);
     }

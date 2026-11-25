@@ -16,7 +16,7 @@
 
 #define CAMERA_RECORDS 8
 #define CAMERA_VIEWS 4
-#define CAMERA_KINDS 2      // TOOIE_PROJ_PERSP, TOOIE_PROJ_SKY
+#define CAMERA_KINDS 4      // TOOIE_PROJ_PERSP, TOOIE_PROJ_SKY, (ORTHO: none), TOOIE_PROJ_VIEWMODEL
 
 typedef struct {
     u32 camera;     // the game's camera (0x168 bytes, func_800CA334); 0: free

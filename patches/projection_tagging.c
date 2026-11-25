@@ -34,6 +34,33 @@ void func_800CA7E4(s32, f32[3]);
 u16 func_800CB124(s32, MtxF*);
 void func_800E443C(MtxF*, f32[3], f32);
 
+extern u32 D_80135490[8];   // the players' PlayerStates
+
+// Whether `camera` is a player's first-person camera (func_800A5090:
+// player + 0x38, then + 0x3C; bsfirstp makes it). func_80093E18 draws the
+// player's first-person model with it in place of the view's camera, after
+// the world: Kazooie in Banjo's hands as the Breegull Blaster, at w 0.5-1
+// where the world starts at 8. The stereo rules give it a depth of its own
+// (TOOIE_PROJ_VIEWMODEL; rt64-3ds RenderDesc::view_model_conv).
+static s32 first_person_camera(s32 camera) {
+    s32 i;
+    if (camera == 0) {
+        return 0;
+    }
+    for (i = 0; i < 8; i++) {
+        u32 player = D_80135490[i];
+        u32 block;
+        if (player < 0x80000000u || player >= 0x81000000u) {
+            continue;
+        }
+        block = *(u32*)(player + 0x38);
+        if (block >= 0x80000000u && block < 0x81000000u && *(s32*)(block + 0x3C) == camera) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // The group the last view-projection (D_8012D558) was loaded under, for
 // func_800E4640's reloads of it.
 static u32 viewproj_id = TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP);
@@ -113,9 +140,11 @@ RECOMP_PATCH void func_800E44FC(Unkfunc_800E44FC* arg0) {
 
     mlMtxApply(arg0->unk4);
     // @recomp The group first, remembered for the reloads: the camera's in a
-    // viewport's scene (the sky's draw loads the sky's), else the phase's.
+    // viewport's scene (the sky's draw loads the sky's, a first-person
+    // camera its model's), else the phase's.
     {
-        u32 kind = tooie_sky_depth != 0 ? TOOIE_PROJ_SKY : TOOIE_PROJ_PERSP;
+        u32 kind = tooie_sky_depth != 0 ? TOOIE_PROJ_SKY
+                 : first_person_camera(D_8012D500) ? TOOIE_PROJ_VIEWMODEL : TOOIE_PROJ_PERSP;
         u32 serial = tooie_frame_phase == TOOIE_PHASE_SCENE
             ? tooie_camera_serial((u32)D_8012D500, D_80127674, kind) : 0;
         viewproj_id = serial != 0 ? TOOIE_CAM_ID(kind, serial) : TOOIE_PROJ_ID(tooie_frame_phase, kind);

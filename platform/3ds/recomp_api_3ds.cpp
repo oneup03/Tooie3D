@@ -250,9 +250,10 @@ extern "C" void tooie_option_clear(uint8_t* /*rdram*/, recomp_context* ctx) {
     }
 }
 
-// u32 tooie_stereo_separation(void): the per-eye separation the frames are
-// drawn with, an f32's bits (rt64_3ds::stereo_separation: a fraction of the
-// half width at infinity, 0 while 3D is off).
+// u32 tooie_stereo_separation(void): the shift of the eye the frames shift
+// furthest, an f32's bits (rt64_3ds::stereo_separation: a fraction of the
+// half width at infinity, twice the separation with an aiming eye, 0 while
+// 3D is off).
 extern "C" void tooie_stereo_separation(uint8_t* /*rdram*/, recomp_context* ctx) {
     const float sep = rt64_3ds::stereo_separation();
     uint32_t bits;
@@ -283,6 +284,34 @@ extern "C" void tooie_right_stick(uint8_t* rdram, recomp_context* ctx) {
 // buttons (off while first person aims with it, analog_camera.c).
 extern "C" void tooie_cstick_buttons(uint8_t* /*rdram*/, recomp_context* ctx) {
     recomp3ds::input_set_cstick_buttons((int32_t)ctx->r4 != 0);
+}
+
+// void tooie_gyro(f32* turn_right, f32* look_up): the degrees the console
+// turned right (about gravity) and tilted up, the top towards the player,
+// since the last call, times the Gyro aim row (100%: as far as the console
+// turned); 0 with the row off. Anything older than a quarter second is
+// dropped (rt64-3ds input_take_gyro), so an aim does not open with a jump.
+extern "C" void tooie_gyro(uint8_t* rdram, recomp_context* ctx) {
+    float right = 0.0f, up = 0.0f;
+    const int percent = g_tooie_options[TOOIE_OPT_GYRO_AIM];
+    if (percent > 0) {
+        recomp3ds::input_take_gyro(&right, &up);
+        right *= (float)percent / 100.0f;
+        up *= (float)percent / 100.0f;
+    }
+    uint32_t rb, ub;
+    memcpy(&rb, &right, sizeof(rb));
+    memcpy(&ub, &up, sizeof(ub));
+    MEM_W(0, ctx->r4) = (int32_t)rb;
+    MEM_W(0, ctx->r5) = (int32_t)ub;
+}
+
+// void tooie_shooter_buttons(s32 on): the Breegull Blaster's Strafe controls
+// started or stopped (aim_controls.c): an Old 3DS's face buttons become its
+// C buttons meanwhile (main_3ds.cpp).
+void tooie_set_blaster_buttons(bool on);    // main_3ds.cpp
+extern "C" void tooie_shooter_buttons(uint8_t* /*rdram*/, recomp_context* ctx) {
+    tooie_set_blaster_buttons((int32_t)ctx->r4 != 0);
 }
 
 // void recomp_error(const char* message): a patch found the game in a state

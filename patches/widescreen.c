@@ -26,15 +26,15 @@ extern s16 widescreen_enabled;
 
 // The widening this frame's views take: the screen's, and in 3D the eyes'
 // shift too. Each eye sees the far distance moved sideways by the
-// separation (a fraction of the half width): what lies that far past the
-// edge comes into one eye, and was culled. 1.3 in 2D, up to 1.425 at the
-// widest separation.
+// separation (a fraction of the half width; twice it for the other eye
+// with an aiming eye): what lies that far past the edge comes into one eye,
+// and was culled. 1.3 in 2D, up to 1.425 at the widest separation.
 static f32 widening = SCREEN_WIDENING + MOTION_ROOM;
 
 void tooie_widening_frame(void) {
     union { u32 u; f32 f; } sep;
     sep.u = tooie_stereo_separation();
-    if (!(sep.f > 0.0f) || sep.f > 0.5f) {
+    if (!(sep.f > 0.0f) || sep.f > 1.0f) {
         sep.f = 0.0f;
     }
     widening = SCREEN_WIDENING * (1.0f + sep.f) + MOTION_ROOM;
@@ -136,4 +136,91 @@ void tooie_unwiden_projection(u32 camera, f32 projection[4][4]) {
         projection[2][0] *= by;
         projection[3][0] *= by;
     }
+}
+
+// ---- The first-person reticle's width
+//
+// The egg cursor (baeggcursor_entrypoint_1, the first-person reticle) asks
+// the sprite draw to correct its width for the view's aspect
+// (func_800E24CC(1), D_8012D470 + 0x23; nothing else sets it): its x scale
+// (+ 0x2C) times 4:3 (D_80125D98) over the aspect of the view being drawn
+// (func_800A8AF0: func_80015D14 above). For the game's 16:9 option that
+// narrowed it against the television's stretch. Here that aspect is the one
+// widened for culling, and nothing stretches: the reticle was narrower than
+// tall by the widening (23x31 of the game's pixels). The view's own aspect
+// instead, unwidened.
+
+extern u8 D_8012D470[];
+extern f32 D_80125D98;
+f32 func_800A8AF0(s32 view);
+
+// @recomp asm/nonmatchings/core2/1EBB4F0/func_800E2DF0.s with the view's
+// aspect unwidened.
+RECOMP_PATCH f32 func_800E2DF0(void) {
+    f32 scale = *(f32*)(D_8012D470 + 0x2C);
+    if (D_8012D470[0x23] != 0) {
+        s32 view = D_80127674;
+        f32 aspect;
+        if (view >= 0 && view < VIEW_COUNT && D_80127688[view].viewport != NULL && D_80127688[view].viewport->height > 0) {
+            aspect = (f32)D_80127688[view].viewport->width / (f32)D_80127688[view].viewport->height;
+        }
+        else {
+            aspect = func_800A8AF0(view);
+        }
+        scale *= D_80125D98 / aspect;
+    }
+    return scale;
+}
+
+// ---- a point on the frame into the world
+
+extern u8* func_800A8984(s32 view);                                 // the view's camera
+extern void func_800A8A04(s32 view, s32* x, s32* y, s32* w, s32* h);  // its viewport
+extern f32 func_800F214C(f32 value, f32 epsilon);                   // 0 within epsilon of 0
+extern void func_800EFD24(f32 v[3]);                                // zeroed
+extern void func_800F23D0(f32 rotation[3], f32 in[3], f32 out[3]);  // turned by a rotation
+extern void func_800CA7E4(u8* camera, f32 position[3]);
+extern void func_800EF04C(f32 v[3], f32 add[3]);
+extern f32 D_80125898;
+
+// @recomp A point on the view's frame (x, y in its viewport's pixels, and a
+// distance) into the world, for the eggs fired at the Egg Aim cursor
+// (baeggfire_entrypoint_3), the Breegull Blaster's (func_808035EC_bsfirstp)
+// and func_800E40DC: through the camera's aspect taken back to the view's
+// own. The cursor is drawn on the game's 4:3 frame, which the renderer puts
+// at the screen's centre, and that is what a 4:3 projection shows there; the
+// widened aspect sent the eggs a quarter further out to the side than the
+// cursor or more. Otherwise the asm's
+// (asm/nonmatchings/core2/1E9E480/func_800C4E58.s).
+RECOMP_PATCH void func_800C4E58(s32 view, f32 in[3], f32 out[3]) {
+    u8* camera = func_800A8984(view);
+    s32 vx, vy, vw, vh;
+    f32 f, half, aspect, z, pos[3];
+
+    func_800A8A04(view, &vx, &vy, &vw, &vh);
+    f = *(f32*)(camera + 0xF4);                 // 1 / tan(fovy / 2) (func_800CA79C)
+    half = f * (f32)vh * 0.5f;
+    if (func_800F214C(half, D_80125898) == 0.0f) {
+        func_800EFD24(out);
+        return;
+    }
+    // The camera's aspect (func_800CA6FC): the view's widened by this
+    // frame's widening (func_80015D14), and its own effects on top (under
+    // water a wobble of a few percent, kept). Eggs are fired in the game's
+    // update, outside the view's draw (widened_by_camera's test), so it is
+    // checked against the view's own viewport.
+    aspect = *(f32*)(camera + 0xE8);
+    if (vw > 0 && vh > 0) {
+        f32 ratio = aspect / ((f32)vw / (f32)vh * widening);
+        if (ratio > 0.9f && ratio < 1.1f) {
+            aspect /= widening;
+        }
+    }
+    z = -*(f32*)(camera + 0xEC) - in[2];        // func_800CA7B4: the near plane's distance
+    out[2] = z;
+    out[1] = z * (in[1] - (f32)vh * 0.5f) / half;
+    out[0] = (z * -(in[0] - (f32)vw * 0.5f) / half) / (((f32)vw / (f32)vh) / aspect);
+    func_800F23D0((f32*)(camera + 0x64), out, out);   // func_800CA7A4: the camera's rotation
+    func_800CA7E4(camera, pos);
+    func_800EF04C(out, pos);
 }

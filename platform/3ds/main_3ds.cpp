@@ -10,6 +10,7 @@
 extern "C" {
 #include <3ds/types.h>
 #include <3ds/services/hid.h>
+#include <3ds/services/apt.h>
 }
 
 #include "recomp3ds.h"
@@ -43,6 +44,21 @@ const ButtonMap kButtons[] = {
     { KEY_X | KEY_DUP, N64_CUP }, { KEY_Y | KEY_DDOWN, N64_CDOWN },
     { KEY_ZL | KEY_DLEFT, N64_CLEFT }, { KEY_ZR | KEY_DRIGHT, N64_CRIGHT },
 };
+// The Breegull Blaster on an Old 3DS, which has no C-Stick (its Strafe
+// controls, tooie_set_blaster_buttons): the face buttons are the C buttons,
+// which turn (Y left, A right) and look (X up, B down) while the Circle Pad
+// walks and strafes; A and B move to the D-pad's up and down and to two
+// buttons on the touch screen (kBlasterTouch). A New 3DS keeps kButtons, the
+// C-Stick turning and looking.
+const ButtonMap kBlasterButtonsOld3ds[] = {
+    { KEY_DUP, N64_A }, { KEY_DDOWN, N64_B }, { KEY_L, N64_Z }, { KEY_R, N64_R }, { KEY_START, N64_START },
+    { KEY_X, N64_CUP }, { KEY_B, N64_CDOWN },
+    { KEY_ZL | KEY_DLEFT | KEY_Y, N64_CLEFT }, { KEY_ZR | KEY_DRIGHT | KEY_A, N64_CRIGHT },
+};
+const recomp3ds::TouchButton kBlasterTouch[] = {
+    { "A", N64_A, N64_A, true },
+    { "B", N64_B, N64_B, true },
+};
 
 // The game's thread ids (lib/bt-decomp/include/threads.h), for the logs.
 // Id 0 is also libultra's PI manager.
@@ -72,11 +88,22 @@ std::string get_game_thread_name(const OSThread* t) {
 // cameras.
 using rt64_3ds::ProjKind;
 using rt64_3ds::StereoClass;
+// The first-person egg aim's reticle (baeggcursor_entrypoint_1: sprite
+// 0x64E, a 32x32 CI4 drawn as orthographic triangles), placed at the depth
+// under it as it moves across the screen (RenderDesc::aim_texture_hashes;
+// debug10's capture of Witchyworld's Saucer of Peril).
+const uint64_t kAimTextures[] = { 0x5462cdbfd227e153ull };
+const rt64_3ds::TexShape kAimShapes[] = { { 32, 32, 2, 0 } };
+
 const rt64_3ds::StereoRule kStereoRules[] = {
     { TOOIE_CAM_FIRST(TOOIE_PROJ_PERSP), TOOIE_CAM_LAST(TOOIE_PROJ_PERSP), ProjKind::Perspective, StereoClass::World },
     { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_PERSP),
       ProjKind::Perspective, StereoClass::World },
     { TOOIE_CAM_FIRST(TOOIE_PROJ_SKY), TOOIE_CAM_LAST(TOOIE_PROJ_SKY), ProjKind::Perspective, StereoClass::Infinity },
+    // A player's first-person model, by its own camera (RenderDesc::view_model_conv).
+    { TOOIE_CAM_FIRST(TOOIE_PROJ_VIEWMODEL), TOOIE_CAM_LAST(TOOIE_PROJ_VIEWMODEL), ProjKind::Perspective, StereoClass::ViewModel },
+    { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_VIEWMODEL), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_VIEWMODEL),
+      ProjKind::Perspective, StereoClass::ViewModel },
     { TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY), TOOIE_PROJ_ID(TOOIE_PHASE_SCENE, TOOIE_PROJ_SKY),
       ProjKind::Perspective, StereoClass::Infinity },
     { TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0), TOOIE_PROJ_ID(TOOIE_PHASE_C940C, 0xF),
@@ -100,11 +127,17 @@ const char* const kTextSpeedNames[] = { "Normal", "Twice", "4 times", "Page at o
 const char* const kTrotNames[] = { "Hold", "Toggle" };
 const char* const kInvertNames[] = { "Off", "Left/right", "Up/down", "Both" };
 const char* const kAnalogCameraNames[] = { "Off", "Turn", "Free" };
+const char* const kBlasterNames[] = { "Strafe", "Original" };
 
 // The analog camera turns from the C-Stick's left and right itself
 // (patches/analog_camera.c): they press no C buttons while it is on.
 void on_analog_camera(int v) {
     recomp3ds::input_set_cstick_sides(v == 0);
+}
+// The gyroscope only while the Gyro aim row is on (it costs power); the
+// patches take its turn only while they aim (tooie_gyro).
+void on_gyro_aim(int percent) {
+    recomp3ds::input_set_gyro(percent > 0);
 }
 // Rare's translations need the player's European ROM in the folder
 // (tooie_language.cpp); without one the row says so.
@@ -131,6 +164,17 @@ const MenuOption kFixedOptions[] = {
       nullptr, PageControls, 1, nullptr, nullptr, true },
     { "invert_aim", "Invert 1st-person aim", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_AIM], kInvertNames, nullptr,
       PageControls },
+    // Aiming by turning the console (DK64's row): first person, the
+    // Breegull Blaster and the egg cursor's rides, in percent of the
+    // console's turn. The gyro follows the console whatever Invert says.
+    { "gyro_aim", "Gyro aim", 0, 500, &g_tooie_options[TOOIE_OPT_GYRO_AIM], nullptr, on_gyro_aim, PageControls, 25,
+      "%", "Off" },
+    // The Breegull Blaster's controls (patches/aim_controls.c): Strafe, the
+    // Circle Pad walks and strafes and the C-Stick (or C buttons) turns and
+    // looks; on an Old 3DS the face buttons are its C buttons there
+    // (kBlasterButtonsOld3ds). Original: the game's, the stick turning.
+    { "blaster_controls", "Breegull Blaster", 0, 1, &g_tooie_options[TOOIE_OPT_BLASTER_CONTROLS], kBlasterNames,
+      nullptr, PageControls },
     // The Mods page: first the game's text, from the next time it loads it
     // (the next conversation, menu or area); then the warp, a one-shot (back
     // to "-" once the game has warped, or could not; patches/game_tick.c).
@@ -199,6 +243,7 @@ const MenuDefault kDefaults[] = {
     // C-Up is Banjo's first person: the C-Stick's up doesn't enter it (X and
     // D-pad up still press C-Up); its up tilts the free camera anyway.
     { "cstick_up", 0 },
+    { "gyro_aim", 200 },                // percent, as DK64's
     // An Old 3DS: the distances the user tried there (2026-11-20, 25
     // minutes of the game's demos and a few of play, the game's 20 fps held
     // 90% of the time); a New 3DS keeps the game's own.
@@ -218,6 +263,25 @@ RspUcodeFunc* get_rsp_microcode(const OSTask* task) {
 }
 
 }   // namespace
+
+// The Breegull Blaster's buttons (recomp_api_3ds.cpp's tooie_shooter_buttons):
+// on an Old 3DS its own map while its Strafe controls run, the game's
+// otherwise; a New 3DS's buttons stay as they are.
+void tooie_set_blaster_buttons(bool on) {
+    static bool is_new_3ds = [] { bool n = false; APT_CheckNew3DS(&n); return n; }();
+    static int last = -1;
+    if (is_new_3ds || (int)on == last) return;
+    last = on;
+    if (on) {
+        recomp3ds::input_set_map(kBlasterButtonsOld3ds, sizeof(kBlasterButtonsOld3ds) / sizeof(kBlasterButtonsOld3ds[0]));
+        recomp3ds::touch_pad_set_buttons(kBlasterTouch, sizeof(kBlasterTouch) / sizeof(kBlasterTouch[0]));
+    }
+    else {
+        recomp3ds::input_set_map(kButtons, sizeof(kButtons) / sizeof(kButtons[0]));
+        recomp3ds::touch_pad_set_buttons(nullptr, 0);
+    }
+    fprintf(stderr, "Banjo-Tooie: Breegull Blaster buttons %s\n", on ? "on" : "off");
+}
 
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
@@ -279,6 +343,20 @@ int main(int argc, char** argv) {
     desc.render.unclassified_persp = StereoClass::None;
     desc.render.unclassified_ortho = StereoClass::Hud;
     desc.render.hud_k_persp = 1.5455f;     // Banjo-Kazooie's perspective HUD shift
+    // The Breegull Blaster's Kazooie (w 0.5-1 in its camera's units): a
+    // little behind its far end, the beak by the screen's centre, so it sits
+    // just out of the screen (1.1 suited the owner on the console). The 3D
+    // page's row moves it (settings.ini view_model_conv_tenths).
+    desc.render.view_model_conv = 1.1f;
+    desc.render.view_model_row = "Gun convergence";
+    // The 3D page's Aiming eye row: the eye that sees the frame as the N64
+    // drew it while aiming (the crosshair, Egg Aim, the Breegull Blaster),
+    // where Kazooie and the eggs she fires line up with the crosshair.
+    desc.render.aim_eye_row = "Aiming eye";
+    desc.render.aim_texture_hashes = kAimTextures;
+    desc.render.aim_texture_count = sizeof(kAimTextures) / sizeof(kAimTextures[0]);
+    desc.render.aim_texture_shapes = kAimShapes;
+    desc.render.aim_texture_shape_count = sizeof(kAimShapes) / sizeof(kAimShapes[0]);
     // The HUD's counters on the touch screen (patches/hud_screen.c marks
     // them), the Game page's HUD row choosing, over Banjo-Kazooie's
     // background.

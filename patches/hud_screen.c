@@ -9,7 +9,8 @@
 // after Scurvy Dog's src/hud_layout.cpp). On the touch screen (func_800FA508
 // below) the honeycombs keep their place with the air across beside them, and
 // the other counters of the main HUD line up in a grid at the left, Banjo-
-// Kazooie's port's layout, the right half left to the touch buttons
+// Kazooie's port's layout, each in a place of its own whichever slot the
+// game shows it in (hud_places), the right half left to the touch buttons
 // (main_3ds.cpp's touch_area_hud). Timers stay on the top screen, as do the
 // pause menu, dialogue, the egg aim and the transitions, drawn elsewhere.
 // While the counters are on the touch screen, the pause's set of them stays
@@ -60,10 +61,11 @@ void _scinfobar_entrypoint_24(void* gfx, void* object, s32 x, s32 y);
 // port does: each frame the counters are shown again the way the game shows
 // them when they change, which starts their few seconds over (a slot's time).
 //
-// A slot that another counter holds is left to it: the game's own pop-ups
-// (a gold feather in the red feathers' slot, a jinjo in the jiggies', a
-// Glowbo in the gold feathers') and anything a minigame or boss places.
-// Once it has slid out, the set's counter slides back in.
+// A slot that another counter holds is left to it (anything a minigame or
+// boss places); once it has slid out, the set's counter slides back in. The
+// game's own pop-ups that took a kept counter's slot on the N64 (a gold
+// feather the red feathers', a jinjo the jiggies', Banjo's timer the
+// feathers') take slots of their own here (hud_groups).
 
 s32 tooie_hud_on_bottom(void);      // host (recomp_api_3ds.cpp)
 
@@ -81,25 +83,104 @@ s32 func_800FA708(s32 count, s32 slot, s32 icon, s32 kind);
 
 #define HUD_NO_ID 0xFFFF
 
+// The counters' slot groups (D_8011B45C; func_800D22E0): a counter is shown
+// in its group's slot that it holds, else the group's first free one, else
+// the group's first (taking it from another counter).
+typedef struct {
+    u32 count;
+    u8* slots;
+} HudGroup;
+#define HUD_GROUP_COUNT 14
+extern HudGroup D_8011B45C[HUD_GROUP_COUNT];
+
+// The counters' table (D_8011AFB0, by id - 0xC0; func_800D21D0).
+typedef struct {
+    u8 group;
+    u8 icon;
+    u8 kind;
+    u8 pad;
+    s16 count;
+    s16 arg;        // the honeycombs': the most there are (func_800A1294)
+    f32 shown;
+} HudItem;
+extern HudItem D_8011AFB0[0x5B];
+#define HUD_ID_FIRST 0xC0
+#define HUD_ID_LAST (HUD_ID_FIRST + 0x5B - 1)
+#define HUD_ID_HEALTH 0xCF
+#define HUD_ID_GOLD_FEATHERS 0xD8
+#define HUD_ID_JINJO_FIRST 0xE1
+#define HUD_ID_JINJO_LAST 0xE9
+#define HUD_ID_BANJO_TIMER 0x105    // a timer of Banjo's (func_80094390), in the feathers' slot
+
+// On the touch screen the game's pop-ups take slots of their own: on the
+// N64 the gold feathers share the red feathers' slot (group 3) and take the
+// clockwork eggs' group here (slots 8 and 9, as the pause has them); the
+// jinjos share the jiggies' (group 10) and Banjo's timer the feathers'
+// (group 3), and take the timers' and others' here (group 11: slots 11, 46,
+// 9, 8). As the game has them with the HUD on the top screen. A slot held by
+// a counter that moves goes free: the game finds a counter's slot through
+// its group.
+static int hud_moved(u16 id) {
+    return id == HUD_ID_GOLD_FEATHERS || id == HUD_ID_BANJO_TIMER || (id >= HUD_ID_JINJO_FIRST && id <= HUD_ID_JINJO_LAST);
+}
+
+static void hud_groups(int bottom) {
+    static int done = -1;
+    u32 id;
+    s32 i;
+    if (bottom == done) {
+        return;
+    }
+    done = bottom;
+    D_8011AFB0[HUD_ID_GOLD_FEATHERS - HUD_ID_FIRST].group = bottom ? 8 : 3;
+    D_8011AFB0[HUD_ID_BANJO_TIMER - HUD_ID_FIRST].group = bottom ? 11 : 3;
+    for (id = HUD_ID_JINJO_FIRST; id <= HUD_ID_JINJO_LAST; id++) {
+        D_8011AFB0[id - HUD_ID_FIRST].group = bottom ? 11 : 10;
+    }
+    for (i = 0; i < HUD_SLOT_COUNT; i++) {
+        if (hud_moved(D_8012B2C0[i])) {
+            D_8012B2C0[i] = HUD_NO_ID;
+        }
+    }
+}
+
+// The slot the game would show counter `id` in now, or -1 where it would
+// take another counter's (which a kept counter leaves alone).
+static s32 hud_slot_for(u16 id) {
+    u32 group = D_8011AFB0[id - HUD_ID_FIRST].group;
+    HudGroup* g;
+    u32 k;
+    if (group >= HUD_GROUP_COUNT) {
+        return -1;
+    }
+    g = &D_8011B45C[group];
+    for (k = 0; k < g->count && k < HUD_SLOT_COUNT; k++) {
+        if (D_8012B2C0[g->slots[k]] == id) {
+            return g->slots[k];
+        }
+    }
+    for (k = 0; k < g->count && k < HUD_SLOT_COUNT; k++) {
+        if (D_8012B2C0[g->slots[k]] == HUD_NO_ID) {
+            return g->slots[k];
+        }
+    }
+    return -1;
+}
+
 // The eggs and feathers of the pause's set (gcnewpause D_808020D8, entries
-// 12-18): the item, the slot the pause puts it in, and the move it needs
-// (0x3C: none).
+// 12-18): the item and the move it needs (0x3C: none).
 static const struct {
     u16 item;
-    u8 slot;
     u8 ability;
 } kEggsFeathers[] = {
-    { 0x40, 4, 0x31 },  // blue eggs
-    { 0x41, 5, 0x2C },  // fire eggs
-    { 0x42, 7, 0x2F },  // grenade eggs
-    { 0x43, 6, 0x2D },  // ice eggs
-    { 0x44, 8, 0x2E },  // clockwork eggs
-    { 0x46, 3, 0x09 },  // red feathers
-    { 0x47, 9, 0x12 },  // gold feathers
+    { 0x40, 0x31 },     // blue eggs
+    { 0x41, 0x2C },     // fire eggs
+    { 0x42, 0x2F },     // grenade eggs
+    { 0x43, 0x2D },     // ice eggs
+    { 0x44, 0x2E },     // clockwork eggs
+    { 0x46, 0x09 },     // red feathers
+    { 0x47, 0x12 },     // gold feathers
 };
-#define ITEM_GOLD_FEATHERS 0x47
-#define HUD_ID_GOLD_FEATHERS 0xD8
-#define SLOT_FEATHERS 3
 
 // Whether counter `id` (icon `icon`) may be shown in `slot`: no other
 // counter holds it, by id (the game's pop-ups) or on screen (whatever is
@@ -120,8 +201,15 @@ static int hud_keep_shown(void) {
         func_800A9C98() == 0 && func_800DB9B0() == 0;
 }
 
-static void hud_keep(u16 id, s32 slot, s32 count) {
-    if (hud_slot_free_for(slot, id, func_800D27A4(id))) {
+// Shown the way the game shows a change, in the slot the game picks, when
+// that slot is free for it.
+static void hud_keep(u16 id, s32 count) {
+    s32 slot;
+    if (id < HUD_ID_FIRST || id > HUD_ID_LAST) {
+        return;
+    }
+    slot = hud_slot_for(id);
+    if (slot >= 0 && hud_slot_free_for(slot, id, func_800D27A4(id))) {
         func_800D24E8(id, count, 0);
     }
 }
@@ -129,33 +217,21 @@ static void hud_keep(u16 id, s32 slot, s32 count) {
 // Once a frame from tooie_game_tick (game_tick.c), before the game's update.
 void tooie_hud_tick(void) {
     u32 i;
+    hud_groups(tooie_hud_on_bottom());
     if (!hud_keep_shown()) {
         return;
     }
-    if (hud_slot_free_for(0, 0xCF, func_800D27A4(0xCF))) {
+    if (hud_slot_free_for(0, HUD_ID_HEALTH, func_800D27A4(HUD_ID_HEALTH))) {
         func_800A1294(0);                           // the honeycombs (slot 0)
     }
-    hud_keep(0xD0, 2, func_800D035C(6));            // notes
-    hud_keep(0xD6, 10, func_800D035C(1));           // jiggies
+    hud_keep(0xD0, func_800D035C(6));               // notes
+    hud_keep(0xD6, func_800D035C(1));               // jiggies
     for (i = 0; i < sizeof(kEggsFeathers) / sizeof(kEggsFeathers[0]); i++) {
         u32 item = kEggsFeathers[i].item;
-        s32 slot = kEggsFeathers[i].slot;
-        s32 id;
         if (kEggsFeathers[i].ability != 0x3C && !func_800C6E38(kEggsFeathers[i].ability)) {
             continue;
         }
-        id = func_800D1C5C(item);
-        if (item != ITEM_GOLD_FEATHERS) {
-            hud_keep(id, slot, func_800D1A04(item));
-        }
-        // The gold feathers' counter shares the red feathers' slot as a
-        // pop-up; the pause puts it in slot 9, as here, without an id. Not
-        // while a gold feather pops up in the feathers' slot, which would
-        // show it twice.
-        else if (D_8012B2C0[SLOT_FEATHERS] != HUD_ID_GOLD_FEATHERS &&
-                 hud_slot_free_for(slot, HUD_NO_ID, func_800D27A4(id))) {
-            func_800FA708(func_800D1A04(item), slot, func_800D27A4(id), func_800D28E8(id));
-        }
+        hud_keep(func_800D1C5C(item), func_800D1A04(item));
     }
 }
 
@@ -177,20 +253,6 @@ typedef struct {
 
 #define HUD_KIND_AIR 3
 #define HUD_ICON_CLOCK 14           // the timers' (taxi, Clinker's Cavern, the mine shoot...)
-#define HUD_ID_BANJO_TIMER 0x105    // a timer of Banjo's (func_80094390), in the feathers' slot
-
-// The counters' table (D_8011AFB0, by id - 0xC0; func_800D21D0).
-typedef struct {
-    u8 group;
-    u8 icon;
-    u8 kind;
-    u8 pad;
-    s16 count;
-    s16 arg;        // the honeycombs': the most there are (func_800A1294)
-    f32 shown;
-} HudItem;
-extern HudItem D_8011AFB0[0x5B];
-#define HUD_ID_HEALTH 0xCF
 
 // Read by sccustom_banjo_entrypoint_1 (below) while the air is drawn.
 static s32 tooie_hud_air_across;
@@ -202,39 +264,103 @@ static int hud_is_timer(s32 i) {
 
 // The grid at the left of the touch screen, in the game's coordinates (its
 // 304x228 frame sits at 8, 6 on the 320x240 screen): two columns, the
-// counters' icons on them and their numbers to the right. The first has
-// the notes, the jiggies and the feathers, then the slots the other
-// counters pop up in; the second the eggs, as the game stacks them. A
-// counter that pops up in another's slot (a jinjo in the jiggies', a Glowbo
-// in the gold feathers') shows in that one's place.
+// counters' icons on them and their numbers to the right. Each counter of
+// the pause's set has a place of its own, whichever slot the game shows it
+// in (a counter's slot depends on what else is shown): the first column the
+// notes, the jiggies and the feathers, the second the eggs, as the game
+// stacks them. Below them the other counters that pop up (a jinjo, a
+// Glowbo...), in slot order.
 #define GRID_X 22
 #define GRID_COLUMN 78
 #define GRID_Y 58
 #define GRID_ROW 28
-static int hud_grid_cell(s32 i, s32* x, s32* y) {
-    s32 column = 0;
-    s32 row;
-    switch (i) {
-        case 2: row = 0; break;     // notes
-        case 10: row = 1; break;    // jiggies
-        case 3: row = 2; break;     // red feathers
-        case 9: row = 3; break;     // gold feathers
-        case 11: row = 4; break;
-        case 46: row = 5; break;
-        case 4:                     // blue eggs
-        case 5:                     // fire eggs
-        case 6:                     // ice eggs
-        case 7:                     // grenade eggs
-        case 8:                     // clockwork eggs
-            column = 1;
-            row = i - 4;
-            break;
-        default:
-            return 0;
+
+static const struct {
+    u16 id;
+    u8 icon;
+    u8 column, row;
+} kPlaces[] = {
+    { 0xD0, 2, 0, 0 },  // notes
+    { 0xD6, 8, 0, 1 },  // jiggies
+    { 0xD7, 9, 0, 2 },  // red feathers
+    { 0xD8, 10, 0, 3 }, // gold feathers
+    { 0xD1, 3, 1, 0 },  // blue eggs
+    { 0xD2, 4, 1, 1 },  // fire eggs
+    { 0xD4, 6, 1, 2 },  // ice eggs
+    { 0xD3, 5, 1, 3 },  // grenade eggs
+    { 0xD5, 7, 1, 4 },  // clockwork eggs
+};
+#define PLACE_COUNT (sizeof(kPlaces) / sizeof(kPlaces[0]))
+static const u8 kOtherPlaces[][2] = { { 0, 4 }, { 0, 5 }, { 1, 5 } };
+#define OTHER_PLACE_COUNT (sizeof(kOtherPlaces) / sizeof(kOtherPlaces[0]))
+
+// The main HUD's slots, which the grid draws.
+static int hud_grid_slot(s32 i) {
+    return (i >= 2 && i <= 11) || i == 46;
+}
+
+// Which of kPlaces slot i shows, or -1: by its counter's id, else (a counter
+// placed in it directly, as the pause's set is) by its icon.
+static s32 hud_place_of(s32 i) {
+    u16 owner = D_8012B2C0[i];
+    u32 k;
+    for (k = 0; k < PLACE_COUNT; k++) {
+        if (owner != HUD_NO_ID ? owner == kPlaces[k].id : (s32)D_80123880[i].icon == kPlaces[k].icon) {
+            return (s32)k;
+        }
     }
-    *x = GRID_X + column * GRID_COLUMN;
-    *y = GRID_Y + row * GRID_ROW;
-    return 1;
+    return -1;
+}
+
+// A slot's claim to its counter's place when two show it: the game's
+// (rolling its count) over one placed directly, a shown one over a hidden.
+static s32 hud_claim(s32 i) {
+    return (D_8012B2C0[i] != HUD_NO_ID ? 2 : 0) + (D_80123880[i].state != 0 ? 1 : 0);
+}
+
+// This frame's places of the grid's slots (x -1: not drawn). A counter shown
+// in two slots at once (one the game's, the other placed directly) is drawn
+// once (hud_claim).
+static void hud_places(s16 px[HUD_SLOT_COUNT], s16 py[HUD_SLOT_COUNT]) {
+    s32 holder[PLACE_COUNT];
+    u32 k, others = 0;
+    s32 i;
+    for (k = 0; k < PLACE_COUNT; k++) {
+        holder[k] = -1;
+    }
+    for (i = 0; i < HUD_SLOT_COUNT; i++) {
+        s32 place;
+        px[i] = -1;
+        if (!hud_grid_slot(i) || D_80123880[i].object == NULL || hud_is_timer(i)) {
+            continue;                   // (a timer: on the top screen)
+        }
+        place = hud_place_of(i);
+        if (place >= 0) {
+            s32 other = holder[place];
+            if (other >= 0 && hud_claim(i) <= hud_claim(other)) {
+                continue;
+            }
+            if (other >= 0) {
+                px[other] = -1;
+            }
+            holder[place] = i;
+            px[i] = GRID_X + kPlaces[place].column * GRID_COLUMN;
+            py[i] = GRID_Y + kPlaces[place].row * GRID_ROW;
+        }
+        else if (D_80123880[i].state == 0) {
+            px[i] = D_80123880[i].x;    // hidden: no place taken
+            py[i] = D_80123880[i].y;
+        }
+        else if (others < OTHER_PLACE_COUNT) {
+            px[i] = GRID_X + kOtherPlaces[others][0] * GRID_COLUMN;
+            py[i] = GRID_Y + kOtherPlaces[others][1] * GRID_ROW;
+            others++;
+        }
+        else {
+            px[i] = D_80123880[i].x;    // more than the grid holds: where the game has it
+            py[i] = D_80123880[i].y;
+        }
+    }
 }
 
 // The air's place: across, 4 px right of the last honeycomb there can be
@@ -253,12 +379,11 @@ static s32 hud_air_x(HudSlot* health) {
 // A slot's draw on the touch screen. A counter sliding in or out keeps the
 // distance it has to go, from the left for the grid's and from the right for
 // the air (the game's sides would cross the screen to the new places).
-static void hud_draw_bottom(void* frame, s32 i, HudSlot* slot) {
+static void hud_draw_bottom(void* frame, s32 i, HudSlot* slot, s32 x, s32 y) {
     HudCounter* counter = slot->object;
     s32 dx = slot->x - slot->home_x;
     s32 dy = slot->y - slot->home_y;
     s32 slide = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
-    s32 x, y;
     u8 layout = counter->layout;
 
     if (i == 1 && slot->kind == HUD_KIND_AIR) {
@@ -275,7 +400,7 @@ static void hud_draw_bottom(void* frame, s32 i, HudSlot* slot) {
         counter->icon = icon;
         counter->next_icon = next_icon;
     }
-    else if (hud_grid_cell(i, &x, &y)) {
+    else if (hud_grid_slot(i)) {
         counter->layout = 0;
         _scinfobar_entrypoint_24(frame, counter, x - slide, y);
     }
@@ -301,12 +426,16 @@ RECOMP_PATCH void func_800FA508(HudGfx* frame) {
     s32 bottom;
     s32 n;
     int span = 0;
+    s16 px[HUD_SLOT_COUNT], py[HUD_SLOT_COUNT];
 
     if (D_801357B0 == 0) {
         return;
     }
     restricted = func_800A9C98() != 0 || func_800DB9B0() != 0;
     bottom = tooie_hud_on_bottom();
+    if (bottom) {
+        hud_places(px, py);
+    }
     for (n = 0; n < HUD_SLOT_COUNT; n++) {
         // @recomp On the touch screen the air first: its backing can reach
         // under the last honeycombs.
@@ -326,11 +455,14 @@ RECOMP_PATCH void func_800FA508(HudGfx* frame) {
             _scinfobar_entrypoint_24(frame, slot->object, slot->x, slot->y);
             continue;
         }
+        if (hud_grid_slot(i) && px[i] < 0) {
+            continue;                   // drawn from another slot
+        }
         if (!span) {
             gEX3DSBottomScreen(frame->gfx++, 0, 0);
             span = 1;
         }
-        hud_draw_bottom(frame, i, slot);
+        hud_draw_bottom(frame, i, slot, px[i], py[i]);
     }
     if (span) {
         gEX3DSTopScreen(frame->gfx++);
