@@ -1,5 +1,5 @@
 # Nothing generated from the ROM is committed: the recompiled code, the
-# ROMs and the decomp's build outputs stay local (README, "What is committed").
+# ROMs and the decomp's build outputs stay local (BUILDING.md, "What is committed").
 
 # ROMs (the player's own, the decompressed one the recompiler reads)
 *.z64

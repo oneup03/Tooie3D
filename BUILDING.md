@@ -3,7 +3,7 @@
 Tooie3D builds for the Nintendo 3DS only. You need your own Banjo-Tooie
 (USA) ROM: the build recompiles its code, and nothing generated from it is
 in this repository. The 3DS also needs the ROM to run (see
-[platform/3ds/README.md](platform/3ds/README.md)).
+[README.md](README.md)).
 
 ## 1. Get the source
 
@@ -12,7 +12,7 @@ The submodules are fetched one by one: `lib/rt64` is there for two files
 renderer's, DXC among them) are never needed.
 
 ```bash
-git clone https://github.com/<owner>/Tooie3D.git
+git clone https://github.com/oneup03/Tooie3D.git
 cd Tooie3D
 git submodule update --init --recursive lib/N64ModernRuntime lib/rt64-3ds lib/bt-decomp
 git submodule update --init lib/rt64

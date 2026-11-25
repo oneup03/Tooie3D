@@ -1,0 +1,190 @@
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  recomp:
+    runs-on: ubuntu-22.04
+    outputs:
+      sha_short: ${{ steps.vars.outputs.sha_short }}
+    steps:
+      - name: Compute short SHA
+        id: vars
+        run: echo "sha_short=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+
+  build-3ds:
+    name: Nintendo 3DS
+    needs: recomp
+    runs-on: ubuntu-latest
+    # devkitPro's image (Debian 12): devkitARM, libctru, citro3d, picasso and
+    # 3dstools, with DEVKITPRO/DEVKITARM exported. devkitPro asks that CI use
+    # its images rather than pacman.
+    container: devkitpro/devkitarm:latest
+    # Steps in a container job run under sh unless a shell is named
+    # (actions/runner#1533), and sh rejects `set -o pipefail`.
+    defaults:
+      run:
+        shell: bash
+    env:
+      # makerom and bannertool are not devkitPro packages, and their release
+      # binaries need a newer glibc than the image has, so both are built
+      # from pinned release tags.
+      MAKEROM_SRC: https://github.com/3DSGuy/Project_CTR/archive/refs/tags/makerom-v0.19.0.tar.gz
+      BANNERTOOL_SRC: https://github.com/carstene1ns/3ds-bannertool/archive/refs/tags/1.2.3.tar.gz
+    steps:
+      # Before the checkout, which needs git for the submodules. clang-15 and
+      # lld-15 build the MIPS patches; the host tools (N64Recomp, RSPRecomp
+      # and the decomp's tools) need a C++ compiler, CMake, Ninja, zlib and
+      # fmt. Named even where the image has them.
+      - name: Install 3DS build deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git clang-15 lld-15 ccache p7zip-full unzip zip curl \
+            ca-certificates cmake ninja-build g++ make zlib1g-dev libfmt-dev
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The submodules one by one: rt64 is there for rt64_extended_gbi.h and
+      # file_to_c only, and its own submodules (the desktop renderer's, DXC
+      # among them) are never needed. The submodules belong to another user
+      # in the container, hence safe.directory.
+      - name: Submodules
+        run: |
+          git config --global --add safe.directory '*'
+          git submodule update --init --recursive lib/N64ModernRuntime lib/rt64-3ds lib/bt-decomp
+          git submodule update --init lib/rt64
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ github.job }}
+
+      - name: Clone deps
+        env:
+          DEPS_FETCH: ${{ secrets.DEPS_FETCH }}
+          DEPS_EXTRACT: ${{ secrets.DEPS_EXTRACT }}
+        run: |
+          eval "${DEPS_FETCH}"
+          eval "${DEPS_EXTRACT}"
+
+      - name: Build CIA tools
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ciatools/makerom /tmp/ciatools/bannertool
+          cd /tmp/ciatools
+          curl -fsSL "$MAKEROM_SRC" | tar -xz --strip-components=1 -C makerom
+          make -C makerom/makerom -j"$(nproc)" deps >/dev/null
+          make -C makerom/makerom -j"$(nproc)" >/dev/null
+          install -m 755 makerom/makerom/bin/makerom /usr/local/bin/makerom
+          curl -fsSL "$BANNERTOOL_SRC" | tar -xz --strip-components=1 -C bannertool
+          cmake -S bannertool -B bannertool/build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
+          cmake --build bannertool/build >/dev/null
+          install -m 755 bannertool/build/bannertool /usr/local/bin/bannertool
+
+      # The 3DS build uses the runtime's own N64Recomp
+      # (lib/N64ModernRuntime/N64Recomp) after rt64-3ds's patch series is
+      # applied to the runtime, which the patch series commits on a local
+      # branch: hence the identity. host-tools also builds file_to_c.
+      - name: Build N64Recomp, RSPRecomp and file_to_c
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@users.noreply.github.com"
+          make -C platform/3ds nmr-patch host-tools
+
+      - name: Run N64Recomp & RSPRecomp
+        run: make -C platform/3ds codegen PATCH_CC=clang-15 LLD=ld.lld-15
+
+      - name: Build Tooie3D
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: make -C platform/3ds cia
+
+      # The zip is laid out from the SD card's root (3ds/Tooie3D/ with the
+      # .3dsx); the CIA ships on its own.
+      # The Homebrew Launcher lists a folder's .3dsx when it has the
+      # folder's name: Tooie3D.3dsx.
+      - name: Package
+        run: |
+          set -euo pipefail
+          out=package/3ds/Tooie3D
+          mkdir -p "$out"
+          cp build-3ds/Tooie3D.3dsx "$out/Tooie3D.3dsx"
+          cp README.md "$out/"
+          # OpenDSP (embedded) is BSD 2-Clause: a binary release carries its licence.
+          cp lib/rt64-3ds/third_party/OpenDSP/LICENSE "$out/OpenDSP-LICENSE.txt"
+          (cd package && zip -q -r "../Tooie3D-3ds-${{ needs.recomp.outputs.sha_short }}.zip" 3ds)
+          # The CIA, and the .3dsx on its own as well, under names that never
+          # change, so their links always give the latest build: Universal
+          # Updater downloads the link Universal-DB last read, which a name
+          # with the commit in it would break at each push. The .3dsx has the
+          # game's folder's name: Universal Updater saves it under that name
+          # in sdmc:/3ds/, or with its "Put 3DSX files in folder" setting in
+          # sdmc:/3ds/Tooie3D/, as the zip has it.
+          cp build-3ds/Tooie3D.cia Tooie3D-3ds.cia
+          cp build-3ds/Tooie3D.3dsx Tooie3D.3dsx
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-3ds
+          path: |
+            Tooie3D-3ds-${{ needs.recomp.outputs.sha_short }}.zip
+            Tooie3D-3ds.cia
+            Tooie3D.3dsx
+          if-no-files-found: error
+
+  publish:
+    name: Publish rolling release
+    needs: [recomp, build-3ds]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      # A QR code of the 3DS CIA's download link, for FBI's "Remote Install >
+      # Scan QR Code": shown in the release notes and kept as an asset. The
+      # CIA's name never changes, so neither does the code.
+      - name: Make the 3DS CIA's QR code
+        run: |
+          sudo apt-get install -y --no-install-recommends qrencode
+          cia=Tooie3D-3ds.cia
+          test -f "dist/$cia"
+          qrencode -o dist/Tooie3D-3ds-QR.png -s 8 -m 2 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/rolling/$cia"
+
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "Built from $GITHUB_SHA (${{ needs.recomp.outputs.sha_short }})"
+            echo
+            echo "### Nintendo 3DS"
+            echo
+            echo "Scan with FBI (Remote Install > Scan QR Code) to install the CIA:"
+            echo
+            echo "![QR code for the 3DS CIA](https://github.com/$GITHUB_REPOSITORY/releases/download/rolling/Tooie3D-3ds-QR.png)"
+            echo
+            echo 'For the Homebrew Launcher: the zip, or Tooie3D.3dsx alone (in sdmc:/3ds/Tooie3D/ or sdmc:/3ds/). The README has the details.'
+          } > notes.md
+          gh release delete rolling --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create rolling dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Rolling Release" \
+            --notes-file notes.md
