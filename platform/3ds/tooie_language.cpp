@@ -455,6 +455,31 @@ extern "C" void tooie_eu_asset(uint8_t* /*rdram*/, recomp_context* ctx) {
     ctx->r2 = (gpr)(int32_t)g_out.size();
 }
 
+// The European title font's letters (banjotooie.us.toml's hooks on
+// func_800B81CC): its texels are IA4 (sprite format 0x80), for which the US
+// game's glyph loader has no case, so it drew none. The first hook sends such
+// a glyph down the I4 case (format 0x20: the same sizes, loaded as 8-bit and
+// sampled as 4-bit) with the display list's position here; at the cases'
+// join, the commands that case wrote (a set-image, a load tile and a render
+// tile, among seven ending at $a2) are turned from I to IA.
+extern "C" {
+uint32_t tooie_font_ia4_dl = 0;
+}
+
+extern "C" void tooie_font_ia4_fix(uint8_t* rdram, recomp_context* ctx) {
+    const uint32_t start = tooie_font_ia4_dl;
+    const uint32_t last = (uint32_t)ctx->r6;
+    tooie_font_ia4_dl = 0;
+    constexpr uint32_t kFmtShift = 21, kFmtI = 4, kFmtIA = 3;
+    for (uint32_t p = start; p <= last && p - start < 16 * 8; p += 8) {
+        const uint32_t w = (uint32_t)MEM_W(0, (gpr)(int32_t)p);
+        const uint32_t op = w >> 24;
+        if ((op == 0xFD || op == 0xF5) && ((w >> kFmtShift) & 7) == kFmtI) {
+            MEM_W(0, (gpr)(int32_t)p) = (int32_t)((w & ~(7u << kFmtShift)) | (kFmtIA << kFmtShift));
+        }
+    }
+}
+
 // void tooie_eu_asset_copy(void* dst): the asset tooie_eu_asset read, to dst.
 extern "C" void tooie_eu_asset_copy(uint8_t* rdram, recomp_context* ctx) {
     const gpr dst = ctx->r4;

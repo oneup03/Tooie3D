@@ -347,3 +347,19 @@ text = "{ gpr p = TOOIE_GUEST_RET(tooie_asset_load, MEM_W(0x30, ctx->r29), 0); i
 func = "func_800D35D0"
 before_vram = 0x800D35D0
 text = "if (ctx->r4 == 1) { int32_t g = (int32_t)TOOIE_GUEST_RET(tooie_title_glyph, ctx->r4, ctx->r5); if (g != -2) { ctx->r2 = (gpr)g; return; } }"
+
+# The European title font is IA4 (sprite format 0x80), a format the US
+# game's glyph loader lacks: it drew no letter at all. A glyph's format is in
+# $a0 here, the display list's pointer at $t7: IA4 goes down the I4 case (0x20,
+# the same sizes and loads), and at the cases' join below the commands it
+# wrote are made IA (tooie_language.cpp, tooie_font_ia4_fix).
+[[patches.hook]]
+func = "func_800B81CC"
+before_vram = 0x800B822C
+text = "{ extern uint32_t tooie_font_ia4_dl; if ((uint32_t)ctx->r4 == 0x80) { tooie_font_ia4_dl = (uint32_t)MEM_W(0, ctx->r15); ctx->r4 = 0x20; } }"
+
+# The format cases' join: the case's last command at $a2.
+[[patches.hook]]
+func = "func_800B81CC"
+before_vram = 0x800B88B0
+text = "{ extern uint32_t tooie_font_ia4_dl; extern void tooie_font_ia4_fix(uint8_t*, recomp_context*); if (tooie_font_ia4_dl != 0) tooie_font_ia4_fix(rdram, ctx); }"
