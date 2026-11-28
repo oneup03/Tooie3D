@@ -8,7 +8,7 @@ The first build: everything so far.
 
 - Banjo-Tooie on the 3DS, recompiled from your own US ROM, with stereoscopic 3D: the world behind the screen, the sky at infinity, and the HUD, text and menus on the screen's plane. The game fills the 3DS's wider screen.
 - Sound works out of the box, the game's reverb included: no need to dump your DSP firmware.
-- 60 interp. on the Game page's Frame rate row draws frames in between the game's own, for up to 60 fps on a New 3DS. The game's own frame rate is the default.
+- A locked 30 fps on a New 3DS by default. 60 interp. on the Game page's Frame rate row draws frames in between the game's own, for up to 60 fps; lower Draw distance and Level cut-off to hold 60 consistently.
 - The HUD on the touch screen by default, so the top screen is all game: the pause screen's counters stay up while you play, each in a place of its own, with the honeycombs and air at the top and the right half left to touch buttons. Switch it back to the top screen on the Game page.
 - An analog camera on the C-Stick (New 3DS): Free orbits and tilts the camera about Banjo (after Banjo Re-Tooie's), Turn turns it as far as the stick is pushed (after the Scurvy Dog port's), and Off leaves the C buttons. Either way the C-Stick aims in first person, and the invert rows turn the camera and the aim the other way.
 - Aiming without the springy crosshair: in Egg Aim the stick turns the view (on the ground), moves the crosshair (the Saucer of Peril, the Code Chamber) or steers (flying, swimming), and the crosshair stays where a shot leaves it.
@@ -24,8 +24,9 @@ The first build: everything so far.
 
 ### Old 3DS / 2DS
 
-- The game's 20 fps most of the time, and its 30 fps about a third of it.
+- About 15-25 fps.
 - The CIA holds the whole ROM in memory (extended memory mode: the console restarts when you quit). The .3dsx reads it from the SD card.
-- Shorter distances to start with (Draw distance 60%, Level cut-off 4000), and the sound at Low priority.
+- Shorter distances to start with (Draw distance 60%, Level cut-off 6000), and the sound at Low priority.
+- Invert 3rd-person camera turns the C buttons' camera the other way.
 - Wireless and background services pause while the game runs.
 - The Breegull Blaster turns and looks with the face buttons, with A and B on the D-pad and the touch screen.

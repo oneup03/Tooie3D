@@ -156,12 +156,14 @@ const MenuOption kFixedOptions[] = {
     // The Controls page: the camera, on a New 3DS (an Old 3DS has no
     // C-Stick): the C-Stick turning it (patches/analog_camera.c, Scurvy
     // Dog's) or orbiting it (patches/free_camera.c, Banjo Re-Tooie's), and
-    // aiming in first person either way; first person's aim inverted from
-    // either stick.
+    // aiming in first person either way. Third person's camera inverted on
+    // both: left/right also turns C-Left's and C-Right's the other way,
+    // up/down is the free camera's tilt (so an Old 3DS has left/right
+    // alone, build_options); first person's aim inverted from either stick.
     { "analog_camera", "Analog camera", 0, 2, &g_tooie_options[TOOIE_OPT_ANALOG_CAMERA], kAnalogCameraNames,
       on_analog_camera, PageControls, 1, nullptr, nullptr, true },
     { "invert_camera", "Invert 3rd-person camera", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_CAMERA], kInvertNames,
-      nullptr, PageControls, 1, nullptr, nullptr, true },
+      nullptr, PageControls },
     { "invert_aim", "Invert 1st-person aim", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_AIM], kInvertNames, nullptr,
       PageControls },
     // Aiming by turning the console (DK64's row): first person, the
@@ -216,10 +218,16 @@ void build_options() {
     g_tooie_options[TOOIE_OPT_ANALOG_CAMERA] = 2;
     g_tooie_options[TOOIE_OPT_INVERT_AIM] = 2;
     const bool european = tooie_language::init("sdmc:/3ds/Tooie3D");
+    bool is_new_3ds = false;
+    APT_CheckNew3DS(&is_new_3ds);
     for (int i = 0; i < kFixedCount; i++) {
         g_options[i] = kFixedOptions[i];
         if (g_options[i].value == &g_tooie_options[TOOIE_OPT_LANGUAGE] && !european) {
             g_options[i].names = kLanguageNamesNoRom;
+        }
+        // An Old 3DS's camera has no tilt to invert: Off or Left/right.
+        if (g_options[i].value == &g_tooie_options[TOOIE_OPT_INVERT_CAMERA] && !is_new_3ds) {
+            g_options[i].hi = 1;
         }
     }
     for (int i = 0; i < kCheatoCount; i++) {
@@ -245,10 +253,11 @@ const MenuDefault kDefaults[] = {
     { "cstick_up", 0 },
     { "gyro_aim", 200 },                // percent, as DK64's
     // An Old 3DS: the distances the user tried there (2026-11-20, 25
-    // minutes of the game's demos and a few of play, the game's 20 fps held
-    // 90% of the time); a New 3DS keeps the game's own.
+    // minutes of the game's demos and a few of play at 60% and 4000, the
+    // game's 20 fps held 90% of the time), the cut-off since moved out to
+    // 6000 (the user, 2026-11-28); a New 3DS keeps the game's own.
     { "draw_distance_pct", 60, MenuDefault::Old3dsOnly },
-    { "level_cutoff", 4000, MenuDefault::Old3dsOnly },
+    { "level_cutoff", 6000, MenuDefault::Old3dsOnly },
 };
 
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.

@@ -112,11 +112,16 @@ RECOMP_PATCH s32 func_800A4878(PlayerState* self) {
         func_80114D98(cam, x < 0.0f ? 0 : 1);
         return func_801111D0(cam, x * 45.0f);
     }
+    // @recomp Invert 3rd-person camera's left/right turns C-Left's and
+    // C-Right's the other way too (func_80110E00: press 0 turns -45 degrees,
+    // 1 +45, each noting its own press), as BanjoRecomp's inverts the game's
+    // camera; not in the attract demos, whose presses are the game's.
+    s32 swap = (tooie_option(TOOIE_OPT_INVERT_CAMERA) & 1) && D_80127760 == 0;
     if (bainput_should_rotate_camera_left(self)) {
-        return func_80110EFC(cam, 0);
+        return func_80110EFC(cam, swap ? 1 : 0);
     }
     if (bainput_should_rotate_camera_right(self)) {
-        return func_80110EFC(cam, 1);
+        return func_80110EFC(cam, swap ? 0 : 1);
     }
     return 0;
 }

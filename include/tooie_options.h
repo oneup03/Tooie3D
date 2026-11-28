@@ -12,7 +12,7 @@ enum TooieOption {
     TOOIE_OPT_QUIET_TROT,       // 1: no squawk from Kazooie on the Talon Trot's and the Wading Boots' steps
     // The camera (patches/analog_camera.c).
     TOOIE_OPT_ANALOG_CAMERA,    // the C-Stick: 1 turns the camera, 2 the free camera (patches/free_camera.c); aims in first person
-    TOOIE_OPT_INVERT_CAMERA,    // third person's camera inverted: 1 left/right, 2 up/down (the free camera's), 3 both
+    TOOIE_OPT_INVERT_CAMERA,    // third person's camera inverted: 1 left/right (the C buttons' and the C-Stick's), 2 up/down (the free camera's), 3 both
     TOOIE_OPT_INVERT_AIM,       // first person's aim inverted: 1 left/right, 2 up/down, 3 both
     // Aiming by turning the console (tooie_gyro): percent of its turn, 0 off.
     TOOIE_OPT_GYRO_AIM,
