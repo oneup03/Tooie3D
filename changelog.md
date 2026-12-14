@@ -19,6 +19,7 @@
 
 - The game freezing for good now and then, most of all on an Old 3DS: the picture stopped while the sound and the settings went on.
 - Cheato: NESTKING, EGGS and FEATHERS on the Mods page doing nothing until the game's own Cheato menu was used.
+- The dark backgrounds behind the collection totals and some dialogue disappearing with Draw distance lowered, as it is by default on an Old 3DS. Draw distance now applies to the world alone, not to menus and dialogue.
 - In 3D, pieces of the level missing at one eye's edge, most of all at a high 3D depth.
 - Underwater, the view jumping for an instant when the game ran slow.
 - Grey specks on the edges of some letters in dialogue and menus.

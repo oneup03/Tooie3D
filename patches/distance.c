@@ -5,7 +5,9 @@
 //   4000 or more away 50 times its size; faded over the last 700 when
 //   asked), the cube system's prop radius (func_800D3104, from the scene's
 //   draw: four cubes) and a sprite's (func_800E1C00: 20000). The level's own
-//   models are left alone (below).
+//   models are left alone (below), and so is everything outside the scene:
+//   the pause menu's totals, the dialogue's boxes and the HUD are models and
+//   sprites before cameras of their own.
 // - Level cut-off gives the level's own geometry a cut-off it doesn't have:
 //   a box of it (the geo box node, func_800DDC28, about 1100-1400 units a
 //   box) lying wholly farther ahead of the camera is skipped like one out of
@@ -18,6 +20,7 @@
 #include "options.h"
 #include "frame_state.h"
 #include "rt64_3ds_gbi.h"
+#include "../include/tooie_projection_ids.h"
 
 static u32 distance_epoch = 0xFFFFFFFF;
 static f32 draw_distance_scale = 1.0f;
@@ -46,11 +49,11 @@ f32 func_800CA6E8(s32);     // a camera's world scale (+0x164)
 #define LEVEL_CUT_OFF 29999.0f
 
 // @recomp The distance scale, times Draw distance's (src/core2/1EBCFC0.c),
-// but for the level's own models.
+// in the scene alone, and there but for the level's own models.
 RECOMP_PATCH f32 func_800E42C0(void) {
     f32 scale = func_800CA6E8(D_8012D500);
     distance_refresh();
-    if (draw_distance_scale != 1.0f && D_8012C82C != LEVEL_CUT_OFF) {
+    if (draw_distance_scale != 1.0f && tooie_frame_phase == TOOIE_PHASE_SCENE && D_8012C82C != LEVEL_CUT_OFF) {
         scale *= draw_distance_scale;
     }
     return scale;
