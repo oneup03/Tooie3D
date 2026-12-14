@@ -22,6 +22,7 @@
 - Underwater, the view jumping for an instant when the game ran slow.
 - Grey specks on the edges of some letters in dialogue and menus.
 - With 60 interp., Banjo's limbs glitching for an instant when the game changed between his near and far models.
+- A language picked during a game no longer leaves the big lettering without its accents until a restart.
 - Pauses while the game read French, German or Spanish text from a slow SD card: with a language on, all of its text is read into memory when the game starts.
 - The game freezing for several seconds at a save when the SD card is slow.
 - The screens' brightness goes back to the system's level when you quit, if you'd set it in the game.
