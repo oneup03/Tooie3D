@@ -23,11 +23,6 @@
 #include "recomp3ds.h"
 #include "rt64_3ds.h"
 
-extern "C" {
-#include <3ds/types.h>
-#include <3ds/services/apt.h>
-}
-
 // librecomp/src/overlays.cpp: an overlay's section mapped by its position
 // in overlay_sections_by_index (the game's overlay index - 1).
 extern "C" void load_overlay_by_id(uint32_t id, uint32_t ram_addr);
@@ -274,11 +269,9 @@ extern "C" void tooie_stereo_separation(uint8_t* /*rdram*/, recomp_context* ctx)
     ctx->r2 = (int32_t)bits;
 }
 
-// u32 tooie_stereo_near_reach(void): rt64_3ds::stereo_near_reach's bits. 0 on
-// an Old 3DS, which is better off drawing less.
+// u32 tooie_stereo_near_reach(void): rt64_3ds::stereo_near_reach's bits.
 extern "C" void tooie_stereo_near_reach(uint8_t* /*rdram*/, recomp_context* ctx) {
-    static const bool new_3ds = [] { bool n = false; APT_CheckNew3DS(&n); return n; }();
-    const float reach = new_3ds ? rt64_3ds::stereo_near_reach() : 0.0f;
+    const float reach = rt64_3ds::stereo_near_reach();
     uint32_t bits;
     memcpy(&bits, &reach, sizeof(bits));
     ctx->r2 = (int32_t)bits;

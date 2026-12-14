@@ -18,7 +18,7 @@
 ### Fixed
 
 - Cheato: NESTKING, EGGS and FEATHERS on the Mods page doing nothing until the game's own Cheato menu was used.
-- In 3D on a New 3DS, pieces of the level missing at one eye's edge, most of all at a high 3D depth.
+- In 3D, pieces of the level missing at one eye's edge, most of all at a high 3D depth.
 - Underwater, the view jumping for an instant when the game ran slow.
 - Grey specks on the edges of some letters in dialogue and menus.
 - With 60 interp., Banjo's limbs glitching for an instant when the game changed between his near and far models.
