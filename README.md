@@ -255,8 +255,9 @@ from an emulator works too, put there under that name.)
 | Ice Key | Opens the ice vault. |
 
 As when you find them in this game, their Banjo-Kazooie Game Paks are then
-gone from the world. The other four eggs do nothing in Banjo-Tooie. Without
-a Banjo-Kazooie save, the game is as it always was.
+gone from the world. The yellow egg is already in Heggy's shed, whatever
+your Banjo-Kazooie save holds, and Banjo-Tooie has no use for the red, green
+and cyan ones. Without a Banjo-Kazooie save, the game is as it always was.
 
 ### Language
 
