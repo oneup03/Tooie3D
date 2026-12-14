@@ -100,8 +100,8 @@ does:
 
 - **Free** (the default) orbits the camera around Banjo and tilts it,
   keeping it in front of walls and fading Banjo when it comes close (after
-  Banjo Re-Tooie). Holding R, or first person, brings the game's camera back
-  behind Banjo.
+  Banjo Re-Tooie). R, or first person, brings the game's camera back behind
+  Banjo.
 - **Turn** turns the camera as far as the stick is pushed, in place of
   C-Left and C-Right (after the Scurvy Dog port).
 - **Off** leaves the C-Stick to the C buttons.
@@ -115,6 +115,13 @@ up off, the stick never enters first person (X and D-pad up still do).
 (the C buttons' turns too), up and down, or both. An Old 3DS has left and
 right only. **Invert 1st-person aim** does the same for aiming in first
 person, from either stick (up and down by default).
+
+**Tap R** sets what a tap of R does in third person. With **Camera** (the
+default) it brings the camera behind Banjo at once. R then switches eggs in
+first person only, and the touch screen has a **Switch eggs** button for
+everywhere else; to have it on a button instead, map that button to the N64's
+D-pad up. **Switch eggs** is the game's own: a tap switches eggs, and R has to
+be held for the camera.
 
 ### Aiming
 

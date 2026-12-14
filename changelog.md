@@ -8,6 +8,7 @@
 - 3D depth now goes up to 300%.
 - Stop 'n' Swop works: the blue and pink mystery eggs and the Ice Key you've collected in Banjo-Kazooie for the 3DS are yours here too, read from its save when the game starts. It replaces the Stop 'n' Swop eggs setting on the Mods page.
 - A Models setting on the Game page: Low plays with the simpler Banjo and Kazooie from multiplayer, about half the triangles. It's on Low by default on an Old 3DS or 2DS.
+- R now brings the camera behind Banjo as soon as you press it, instead of after a hold. In third person, eggs are switched with a new Switch eggs button on the touch screen; in first person, with R as before. The new Tap R setting on the Controls page puts it back to the game's own.
 - The game finds your ROM for you: if `BanjoTooie.z64` is missing, it looks for the ROM under any name in the game's folder, `sdmc:/3ds/` and the SD card's root, and moves it into place. .v64 and .n64 ROMs are converted.
 - If the ROM won't work, the touch screen says why: another version, the European ROM (which is only for the translations), an archive that needs extracting, or a damaged or patched file.
 

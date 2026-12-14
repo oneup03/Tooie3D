@@ -3,6 +3,7 @@
 // The game's identity, its RSP microcode, its overlays, the buttons, the
 // threads' names, the stereo classification, the HUD on the touch screen,
 // the DSP synthesizer and the settings menu's options.
+#include <atomic>
 #include <cinttypes>
 #include <cstdio>
 #include <string>
@@ -58,6 +59,11 @@ const ButtonMap kBlasterButtonsOld3ds[] = {
 const recomp3ds::TouchButton kBlasterTouch[] = {
     { "A", N64_A, N64_A, true },
     { "B", N64_B, N64_B, true },
+};
+// Tap R on Camera: eggs switched from the touch screen, by the N64's D-pad
+// up, which the game never reads (patches/tap_r.c).
+const recomp3ds::TouchButton kEggTouch[] = {
+    { "Switch eggs", N64_DUP, 0 },
 };
 
 // The game's thread ids (lib/bt-decomp/include/threads.h), for the logs.
@@ -129,6 +135,19 @@ const char* const kInvertNames[] = { "Off", "Left/right", "Up/down", "Both" };
 const char* const kAnalogCameraNames[] = { "Off", "Turn", "Free" };
 const char* const kModelNames[] = { "Full", "Low" };
 const char* const kBlasterNames[] = { "Strafe", "Original" };
+const char* const kTapRNames[] = { "Switch eggs", "Camera" };
+
+// The game's touch buttons: the Breegull Blaster's while they are on (there
+// R switches eggs), else Tap R's.
+std::atomic<bool> g_blaster_buttons{ false };
+void update_touch_buttons() {
+    if (g_blaster_buttons.load()) recomp3ds::touch_pad_set_buttons(kBlasterTouch, sizeof(kBlasterTouch) / sizeof(kBlasterTouch[0]));
+    else if (g_tooie_options[TOOIE_OPT_TAP_R] == 1) recomp3ds::touch_pad_set_buttons(kEggTouch, sizeof(kEggTouch) / sizeof(kEggTouch[0]));
+    else recomp3ds::touch_pad_set_buttons(nullptr, 0);
+}
+void on_tap_r(int) {
+    update_touch_buttons();
+}
 
 // The analog camera turns from the C-Stick's left and right itself
 // (patches/analog_camera.c): they press no C buttons while it is on.
@@ -167,6 +186,10 @@ const MenuOption kFixedOptions[] = {
       nullptr, PageControls },
     { "invert_aim", "Invert 1st-person aim", 0, 3, &g_tooie_options[TOOIE_OPT_INVERT_AIM], kInvertNames, nullptr,
       PageControls },
+    // R in third person (patches/tap_r.c): the game's, where a tap switches
+    // eggs and a hold puts the camera behind Banjo, or the camera at once,
+    // the eggs switched in first person and from the touch screen.
+    { "tap_r", "Tap R", 0, 1, &g_tooie_options[TOOIE_OPT_TAP_R], kTapRNames, on_tap_r, PageControls },
     // Aiming by turning the console (DK64's row): first person, the
     // Breegull Blaster and the egg cursor's rides, in percent of the
     // console's turn. The gyro follows the console whatever Invert says.
@@ -251,6 +274,7 @@ const MenuDefault kDefaults[] = {
     // C-Up is Banjo's first person: the C-Stick's up doesn't enter it (X and
     // D-pad up still press C-Up); its up tilts the free camera anyway.
     { "cstick_up", 0 },
+    { "tap_r", 1 },                     // the camera behind Banjo at once
     { "gyro_aim", 200 },                // percent, as DK64's
     // An Old 3DS: the distances the user tried there (2026-11-20, 25
     // minutes of the game's demos and a few of play at 60% and 4000, the
@@ -285,12 +309,12 @@ void tooie_set_blaster_buttons(bool on) {
     last = on;
     if (on) {
         recomp3ds::input_set_map(kBlasterButtonsOld3ds, sizeof(kBlasterButtonsOld3ds) / sizeof(kBlasterButtonsOld3ds[0]));
-        recomp3ds::touch_pad_set_buttons(kBlasterTouch, sizeof(kBlasterTouch) / sizeof(kBlasterTouch[0]));
     }
     else {
         recomp3ds::input_set_map(kButtons, sizeof(kButtons) / sizeof(kButtons[0]));
-        recomp3ds::touch_pad_set_buttons(nullptr, 0);
     }
+    g_blaster_buttons.store(on);
+    update_touch_buttons();
     fprintf(stderr, "Banjo-Tooie: Breegull Blaster buttons %s\n", on ? "on" : "off");
 }
 

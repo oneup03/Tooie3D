@@ -14,6 +14,7 @@ enum TooieOption {
     TOOIE_OPT_ANALOG_CAMERA,    // the C-Stick: 1 turns the camera, 2 the free camera (patches/free_camera.c); aims in first person
     TOOIE_OPT_INVERT_CAMERA,    // third person's camera inverted: 1 left/right (the C buttons' and the C-Stick's), 2 up/down (the free camera's), 3 both
     TOOIE_OPT_INVERT_AIM,       // first person's aim inverted: 1 left/right, 2 up/down, 3 both
+    TOOIE_OPT_TAP_R,            // a tap of R in third person: 0 the game's, the next eggs; 1 the camera behind Banjo (patches/tap_r.c)
     // Aiming by turning the console (tooie_gyro): percent of its turn, 0 off.
     TOOIE_OPT_GYRO_AIM,
     // The Breegull Blaster (patches/aim_controls.c): 0 the stick walks and
