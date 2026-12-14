@@ -32,8 +32,14 @@ Download the latest build from the
 ![QR code for FBI: the latest CIA](https://github.com/oneup03/Tooie3D/releases/download/rolling/Tooie3D-3ds-QR.png)
 
 You also need your own ROM: the US version (NTSC-U 1.0) of Banjo-Tooie for
-the N64, as a big-endian `.z64`, at `sdmc:/3ds/Tooie3D/BanjoTooie.z64`. The
-game checks it at start and tells you if it is another version or damaged.
+the N64, at `sdmc:/3ds/Tooie3D/BanjoTooie.z64`. If there's no
+`BanjoTooie.z64`, the game looks for the ROM under any name in its own
+folder, the folders in it, `sdmc:/3ds/` and the SD card's root, and moves it
+into place. A .v64 or .n64 ROM is converted to .z64. If it still can't
+start, the touch screen says why: another version, an archive that needs
+extracting, or a damaged or patched file. A European ROM is only for the
+translations (see Language): the game can't run from it, and it stays where
+it is.
 
 Sound works out of the box: the game brings its own DSP firmware,
 [OpenDSP](https://github.com/Cellenseres/OpenDSP) (BSD 2-Clause, Copyright
@@ -152,6 +158,7 @@ crosshair and the transitions stay on the top screen.
 | Text speed | How fast the dialogue appears: Normal (the default), Twice, 4 times or Page at once. |
 | Draw distance | How far away models and objects are drawn, in percent of the game's (Game, the game's own, on a New 3DS; 60% on an Old 3DS). |
 | Level cut-off | How far ahead the level's own scenery is drawn, fading into the sky before the edge; the game draws it at any distance (Off on a New 3DS; 6000 on an Old 3DS). |
+| Models | Low draws Banjo and Kazooie with the simpler model multiplayer uses, about half the triangles (with special footwear or a backpack move, the game's own simpler one). Few other models have a simpler version. Full leaves it to the game, which changes Banjo's model by distance (Full on a New 3DS; Low on an Old 3DS). |
 | Frame rate | Game (the default), 30 fps (at most 30), or 60 interp. (frames drawn in between; see Performance). |
 | Audio | How the sound shares the processor with the game, or Off (see Performance). |
 | Top screen brightness, Bottom screen brightness | Each screen's brightness (System, the HOME Menu's, by default). |
@@ -176,7 +183,7 @@ the 3DS's wider 5:3 screen. The settings' 3D page:
 
 | Setting | What it does |
 |---|---|
-| 3D depth | The separation between the eyes with the slider at the top (default 50). Raise it for more depth, lower it if the image is hard to focus. |
+| 3D depth | The separation between the eyes with the slider at the top (default 50, up to 300). Raise it for more depth, lower it if the image is hard to focus. |
 | Convergence | How far into the scene the screen's plane sits (default 10.0): nearer things come out of the screen, farther ones go in. |
 | HUD depth | Where the HUD, menus and text sit (50, the default, is the screen's plane; higher brings them out, lower pushes them in). |
 | Crosshair | Egg Aim's crosshair at the depth of what it is aimed at (Dynamic, the default) or at the HUD's depth. |
@@ -185,6 +192,7 @@ the 3DS's wider 5:3 screen. The settings' 3D page:
 | Auto convergence | On by default: when something comes close to the camera (a wall, a close-up), the screen's plane moves nearer so it doesn't pop out too far. It never goes beyond Convergence. |
 | Comfort target | How far out of the screen Auto convergence lets near things come (default 0; higher for more pop-out, lower to keep everything behind the screen). |
 | Ghost reduction: contrast, Ghost black floor | Ease ghosting (a faint double image of high-contrast edges on some screens) by softening contrast and lifting blacks. Off by default (100% and 0%). |
+| 2D at 800 px | Off by default. With the 3D slider down, the top screen shows the game at 800x240, twice the detail across. Raising the slider switches back to 3D. Not on the original 2DS, whose screen can't. |
 
 ## Performance
 
@@ -196,8 +204,8 @@ the game's own distances the heaviest scenes drop back toward 30. The whole
 32 MB ROM is held in memory.
 
 **Old 3DS / 2DS:** about 15-25 fps with the shorter distances an Old 3DS
-starts at (Draw distance 60%, Level cut-off 6000); a shorter cut-off is
-faster. Leave Frame rate at Game. Install the CIA: it asks for 80 MB, enough
+starts at (Draw distance 60%, Level cut-off 6000) and Models at Low; a
+shorter cut-off is faster. Leave Frame rate at Game. Install the CIA: it asks for 80 MB, enough
 to hold the ROM in memory, and the console restarts when you quit. The
 .3dsx gets only the Homebrew Launcher's 64 MB, so it reads the ROM from the
 SD card as it goes and loads take longer. While the game runs, the wireless
@@ -223,14 +231,32 @@ has it:
 | Warp to | Spiral Mountain, the Isle o' Hags' areas or a world's entrance, once the menu is closed and Banjo is in a level. |
 | Talon Trot | Toggle keeps the trot going after Z (L) is let go, until Z is pressed again. Hold (the default) is the game's. |
 | Quiet Talon Trot | Leaves out Kazooie's squawk at every step of the trot and of the Wading Boots. |
-| Infinite eggs, feathers, Glowbos, ice keys | Each stays full. |
+| Infinite Glowbos | They stay full. |
 | All moves learned | Every move, while the row is on; the save keeps the moves it had. |
-| Stop 'n' Swop eggs | The blue and pink eggs from Banjo-Kazooie's Stop 'n' Swop, as if collected. Turning it off takes back only what it gave. |
-| Cheato: (each code) | Each of the Code Chamber's Cheato codes, as if typed there. Turning a row off undoes only what it turned on. |
+| Cheato: (each code) | Each of the Code Chamber's Cheato codes, as if typed there (NESTKING: infinite eggs and feathers). Turning a row off undoes only what it turned on. |
 
 The cheats and quality-of-life options follow Banjo Re-Tooie's, the Talon
 Trot toggle the Scurvy Dog port's, and Quiet Talon Trot PunishedBigs' mod
 for Banjo-Kazooie.
+
+### Stop 'n' Swop
+
+The blue and pink mystery eggs and the Ice Key you've collected in
+[Banjo-Kazooie for the 3DS](https://github.com/oneup03/BanjoRecomp3D) are
+yours here too, in every save file: there's nothing to turn on. The game
+reads them from that game's save, `sdmc:/3ds/BanjoRecomp/saves/BK.bin`, when
+it starts, and never writes to it. (A 512-byte `.eep` save of the US game
+from an emulator works too, put there under that name.)
+
+| Item | What it's for |
+|---|---|
+| Blue egg | Heggy hatches it for the Homing Eggs cheat. |
+| Pink egg | Heggy hatches it for the Breegull Bash. |
+| Ice Key | Opens the ice vault. |
+
+As when you find them in this game, their Banjo-Kazooie Game Paks are then
+gone from the world. The other four eggs do nothing in Banjo-Tooie. Without
+a Banjo-Kazooie save, the game is as it always was.
 
 ### Language
 
@@ -243,9 +269,8 @@ the European text and its big gold lettering (which has the accented
 capitals) are read. Without a European ROM, the row's languages say *No EU
 ROM*.
 
-A new language shows the next time the game loads text: the next
-conversation, menu or area. Chosen during a game, the big lettering can keep
-plain capitals until the game is restarted.
+A new language shows from the next conversation, menu or area on; there's no
+need to restart the game.
 
 ## AI use
 

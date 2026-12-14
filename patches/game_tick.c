@@ -6,6 +6,8 @@
 
 void tooie_cheats_tick(void);   // cheats.c
 void tooie_hud_tick(void);      // hud_screen.c
+void tooie_language_tick(void);
+void tooie_stop_n_swop_tick(void);  // stop_n_swop.c
 
 // ---- quick start: START during the boot logos goes to the file select
 // (always)
@@ -99,6 +101,8 @@ void tooie_game_tick(void) {
     quick_start_tick();
     warp_tick();
     tooie_cheats_tick();
+    tooie_stop_n_swop_tick();
+    tooie_language_tick();
     demo_pace_tick();
     tooie_hud_tick();
 }

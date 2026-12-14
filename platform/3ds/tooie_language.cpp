@@ -38,10 +38,17 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+extern "C" {
+#include <3ds/types.h>
+#include <3ds/os.h>
+#include <3ds/svc.h>
+}
+
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -74,7 +81,22 @@ bool read_rom(FILE* f, uint32_t swap, uint32_t at, uint32_t n, uint8_t* out) {
     return true;
 }
 
+// Parts of the European ROM kept in memory once a language is on
+// (hold_text): a conversation, a sign or a level's name each asks for a few
+// assets, and a slow SD card stopped the game at each.
+struct Held {
+    uint32_t at = 0, size = 0;
+    uint8_t* bytes = nullptr;       // big-endian; null: not held
+};
+Held g_held[2];                     // the text, the title font
+
 bool eu_read(uint32_t at, uint32_t n, uint8_t* out) {
+    for (const Held& h : g_held) {
+        if (h.bytes != nullptr && at >= h.at && n <= h.size && at - h.at <= h.size - n) {
+            memcpy(out, h.bytes + (at - h.at), n);
+            return true;
+        }
+    }
     return read_rom(g_rom, g_swap, at, n, out);
 }
 
@@ -174,6 +196,38 @@ std::vector<uint8_t> asset(const Rom& rom, uint32_t id, size_t limit = SIZE_MAX)
     if (err != Z_STREAM_END && !(limit != SIZE_MAX && produced == out.size())) return {};
     out.resize(produced);
     return out;
+}
+
+// The text assets' ids (the same 2,252 in both ROMs, but for the credits,
+// up to kMoveSearch later in Europe), one after another in the ROM: 704 KB
+// in all, the four languages. The title font is elsewhere.
+constexpr uint32_t kTextFirst = 0xCDA, kTextLast = 0x1C6B + kMoveSearch;
+constexpr uint32_t kTitleFont = 0xC22;
+
+// Assets first..last of the European ROM into memory, in one read.
+void hold(Held& h, uint32_t first, uint32_t last) {
+    if (last + 1 >= g_eu.words.size() || (g_eu.words[last + 1] >> 6) <= (g_eu.words[first] >> 6)) return;
+    const uint32_t begin = g_eu.data + (g_eu.words[first] >> 6), end = g_eu.data + (g_eu.words[last + 1] >> 6);
+    const uint32_t at = begin & ~3u, size = ((end + 3) & ~3u) - at;
+    if (size > kRomSize - at || size > 2u * 1024 * 1024) return;
+    uint8_t* bytes = (uint8_t*)malloc(size);
+    if (bytes == nullptr) {
+        fprintf(stderr, "language: no memory for %lu KB of text; read from the SD card as it's needed\n", (unsigned long)(size >> 10));
+        return;
+    }
+    if (fseek(g_rom, (long)at, SEEK_SET) != 0 || fread(bytes, 1, size, g_rom) != size) {
+        free(bytes);
+        return;
+    }
+    if (g_swap != 0) {
+        for (uint32_t i = 0; i + 4 <= size; i += 4) {
+            const uint8_t w[4] = { bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3] };
+            for (uint32_t k = 0; k < 4; k++) bytes[i + k] = w[k ^ g_swap];
+        }
+    }
+    h.at = at;
+    h.size = size;
+    h.bytes = bytes;
 }
 
 // ---- text
@@ -431,6 +485,17 @@ bool tooie_language::init(const char* folder) {
     return true;
 }
 
+void tooie_language::hold_text() {
+    static bool tried = false;
+    if (g_rom == nullptr || tried) return;
+    tried = true;
+    const u64 start = svcGetSystemTick();
+    hold(g_held[0], kTextFirst, kTextLast);
+    hold(g_held[1], kTitleFont, kTitleFont);
+    fprintf(stderr, "language: %lu KB of the European ROM held in memory, read in %lu ms\n",
+            (unsigned long)((g_held[0].size + g_held[1].size) >> 10), (unsigned long)((svcGetSystemTick() - start) / (SYSCLOCK_ARM11 / 1000)));
+}
+
 bool tooie_language::available() {
     return g_rom != nullptr;
 }
@@ -445,6 +510,7 @@ extern "C" void tooie_eu_asset(uint8_t* /*rdram*/, recomp_context* ctx) {
     static int logged = 0;
     g_out.clear();
     if (g_rom != nullptr) {
+        tooie_language::hold_text();    // a language picked since the start
         g_out = section < 0 ? asset(g_eu, id) : translated(id, section);
     }
     if ((logged < 8 && !g_out.empty()) || section < 0) {

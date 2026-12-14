@@ -127,6 +127,7 @@ const char* const kTextSpeedNames[] = { "Normal", "Twice", "4 times", "Page at o
 const char* const kTrotNames[] = { "Hold", "Toggle" };
 const char* const kInvertNames[] = { "Off", "Left/right", "Up/down", "Both" };
 const char* const kAnalogCameraNames[] = { "Off", "Turn", "Free" };
+const char* const kModelNames[] = { "Full", "Low" };
 const char* const kBlasterNames[] = { "Strafe", "Original" };
 
 // The analog camera turns from the C-Stick's left and right itself
@@ -188,12 +189,8 @@ const MenuOption kFixedOptions[] = {
     { "talon_trot_toggle", "Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_TROT_TOGGLE], kTrotNames,
       nullptr, PageMods },
     { "quiet_trot", "Quiet Talon Trot", 0, 1, &g_tooie_options[TOOIE_OPT_QUIET_TROT], kOffOn, nullptr, PageMods },
-    { "cheat_eggs", "Infinite eggs", 0, 1, &g_tooie_options[TOOIE_OPT_INF_EGGS], kOffOn, nullptr, PageMods },
-    { "cheat_feathers", "Infinite feathers", 0, 1, &g_tooie_options[TOOIE_OPT_INF_FEATHERS], kOffOn, nullptr, PageMods },
     { "cheat_glowbos", "Infinite Glowbos", 0, 1, &g_tooie_options[TOOIE_OPT_INF_GLOWBOS], kOffOn, nullptr, PageMods },
-    { "cheat_ice_keys", "Infinite ice keys", 0, 1, &g_tooie_options[TOOIE_OPT_INF_ICE_KEYS], kOffOn, nullptr, PageMods },
     { "cheat_all_moves", "All moves learned", 0, 1, &g_tooie_options[TOOIE_OPT_ALL_MOVES], kOffOn, nullptr, PageMods },
-    { "cheat_stop_n_swop", "Stop 'n' Swop eggs", 0, 1, &g_tooie_options[TOOIE_OPT_STOP_N_SWOP], kOffOn, nullptr, PageMods },
     // Distances, for speed (patches/distance.c): the models' and props'
     // cut-offs in percent of the game's ("Game": its own; from 50%), and a
     // cut-off for the level's own geometry, which has none, in the game's
@@ -203,6 +200,9 @@ const MenuOption kFixedOptions[] = {
       nullptr, PageGame, 10, "%", "Game", false, 50 },
     { "level_cutoff", "Level cut-off", 0, 30000, &g_tooie_options[TOOIE_OPT_LEVEL_CUTOFF], nullptr,
       nullptr, PageGame, 1000, nullptr, "Off", false, 3000 },
+    // Low: Banjo and Kazooie by multiplayer's model, at the better of its
+    // two levels (patches/low_models.c; BanjoRecomp3D's row).
+    { "models", "Models", 0, 1, &g_tooie_options[TOOIE_OPT_LOW_MODELS], kModelNames, nullptr, PageGame },
 };
 constexpr int kFixedCount = sizeof(kFixedOptions) / sizeof(kFixedOptions[0]);
 
@@ -258,6 +258,8 @@ const MenuDefault kDefaults[] = {
     // 6000 (the user, 2026-11-28); a New 3DS keeps the game's own.
     { "draw_distance_pct", 60, MenuDefault::Old3dsOnly },
     { "level_cutoff", 6000, MenuDefault::Old3dsOnly },
+    // The lighter Banjo and Kazooie on an Old 3DS (the Models row).
+    { "models", 1, MenuDefault::Old3dsOnly },
 };
 
 // The CPU runs the audio microcode; RT64 draws the graphics tasks.
@@ -299,7 +301,13 @@ int main(int argc, char** argv) {
     // sdmc:/3ds/Tooie3D/BanjoTooie.z64
     desc.game_id = u8"BanjoTooie";
     desc.sd_dir = "Tooie3D";
-    desc.rom_hint = "Banjo-Tooie (USA), big-endian .z64";
+    // The ROM's header code, US. The European ROM the translations are read
+    // from (tooie_language.cpp) sits in the same folder under the same
+    // internal name: this tells the ROM finder the two apart.
+    desc.rom_code = "NB7E";
+    desc.rom_extra_code = "NB7P";
+    desc.rom_extra_use = "only for the translations";
+    desc.rom_hint = "Needs Banjo-Tooie for the N64, USA version, 32 MB: a .z64, .v64 or .n64 file, extracted from any zip.";
     desc.entry = recomp::GameEntry{
         .rom_hash = 0x00F70DE5F2D70EA2ULL,  // XXH3 of the NTSC-U ROM
         .internal_name = "BANJO TOOIE",
@@ -333,6 +341,9 @@ int main(int argc, char** argv) {
     // The game's framebuffer (lib/bt-decomp/include/gfx.h).
     desc.render.vi_width = 304;
     desc.render.vi_height = 228;
+    // The text is point sampled, and 228 rows on the screen's 240 drew some of
+    // its rows and columns twice.
+    desc.render.smooth_scaled_text = true;
     // The game draws into colour images of its own and samples them: every
     // frame it clears an 8-bit image at 0x3AB540, the screen's width, and
     // draws part of it back (the title screen's shadows). Rendered into GPU

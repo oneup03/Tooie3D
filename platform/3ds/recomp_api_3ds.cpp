@@ -18,8 +18,15 @@
 #include "ultramodern/error_handling.hpp"
 #include "ovl_patches.hpp"
 #include "tooie_options.h"
+#include "tooie_language.h"
+#include "tooie_stop_n_swop.h"
 #include "recomp3ds.h"
 #include "rt64_3ds.h"
+
+extern "C" {
+#include <3ds/types.h>
+#include <3ds/services/apt.h>
+}
 
 // librecomp/src/overlays.cpp: an overlay's section mapped by its position
 // in overlay_sections_by_index (the game's overlay index - 1).
@@ -75,14 +82,22 @@ uint32_t overlay_index_checked(uint8_t* rdram, gpr ovl) {
 
 } // namespace
 
+extern int g_tooie_options[TOOIE_OPT_COUNT];   // main_3ds.cpp
+
 // ---------------------------------------------------------------------------
 // Start-up
 
 // GameEntry::on_init_callback: boot, core1 and core2 are mapped where they
 // run, so that calls through pointers into them find their functions.
-// Bootproc fills them in RDRAM before it jumps to core1.
+// Bootproc fills them in RDRAM before it jumps to core1. The save of
+// Banjo-Kazooie's port is read here too, before any of the game's code runs.
 void tooie_on_init(uint8_t* /*rdram*/, recomp_context* /*ctx*/) {
     tooie::load_static_sections();
+    tooie_stop_n_swop::init("sdmc:/3ds/BanjoRecomp/saves/BK.bin");
+    // The translation's text into memory, with a language on.
+    if (g_tooie_options[TOOIE_OPT_LANGUAGE] != 0) {
+        tooie_language::hold_text();
+    }
 }
 
 // Bootproc (func_80000450) runs these three of the boot segment's libultra:
@@ -228,8 +243,6 @@ extern "C" void tooie_preempt_point(uint8_t* rdram, recomp_context* /*ctx*/) {
 // ---------------------------------------------------------------------------
 // The game options (include/tooie_options.h; main_3ds.cpp's menu rows)
 
-extern int g_tooie_options[TOOIE_OPT_COUNT];   // main_3ds.cpp
-
 // s32 tooie_option(u32 id): an option's value, for the patches.
 extern "C" void tooie_option(uint8_t* /*rdram*/, recomp_context* ctx) {
     const uint32_t id = (uint32_t)ctx->r4;
@@ -258,6 +271,16 @@ extern "C" void tooie_stereo_separation(uint8_t* /*rdram*/, recomp_context* ctx)
     const float sep = rt64_3ds::stereo_separation();
     uint32_t bits;
     memcpy(&bits, &sep, sizeof(bits));
+    ctx->r2 = (int32_t)bits;
+}
+
+// u32 tooie_stereo_near_reach(void): rt64_3ds::stereo_near_reach's bits. 0 on
+// an Old 3DS, which is better off drawing less.
+extern "C" void tooie_stereo_near_reach(uint8_t* /*rdram*/, recomp_context* ctx) {
+    static const bool new_3ds = [] { bool n = false; APT_CheckNew3DS(&n); return n; }();
+    const float reach = new_3ds ? rt64_3ds::stereo_near_reach() : 0.0f;
+    uint32_t bits;
+    memcpy(&bits, &reach, sizeof(bits));
     ctx->r2 = (int32_t)bits;
 }
 

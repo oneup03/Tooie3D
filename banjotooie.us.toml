@@ -253,6 +253,13 @@ func = "func_800DE498"
 before_vram = 0x800DF238
 text = "TOOIE_GUEST_CALL(tooie_model_root_end, MEM_W(0xF8, ctx->r29), 0);"
 
+# A camera's planes made (the camera in s0): its sides moved outwards for the
+# eyes in 3D (patches/widescreen.c).
+[[patches.hook]]
+func = "func_800CAF34"
+before_vram = 0x800CB0D4
+text = "TOOIE_GUEST_CALL(tooie_camera_side_planes, ctx->r16, 0);"
+
 # Pod cameras' cuts (patches/camera_identity.c): a pod switches mode (its
 # state in a0, the mode in a1), and later places its camera wrapper's camera
 # (the state in s0, the wrapper at sp+0x34) after func_8010FE14.

@@ -1,5 +1,6 @@
-// The menu's cheats (the Mods page): infinite items, every move learned,
-// the Stop 'n' Swop eggs and the Code Chamber's Cheato codes. After
+// The menu's cheats (the Mods page): infinite Glowbos, every move learned
+// and the Code Chamber's Cheato codes (NESTKING: infinite eggs and
+// feathers). After
 // ReTooie's cheats (src/game/cheats.cpp, src/gameplay/progress_cheats.cpp),
 // in the game's own terms: the item caps the game checks, and its flags.
 #include "patches.h"
@@ -8,7 +9,7 @@
 void func_800DA3B8(s32 index, s32 set);     // the game's flag setter
 s32 bitfield_get_bit(u8* array, s32 index);
 
-// ---- infinite items: the item table's caps (data at 0x8011AF50, a (item
+// ---- infinite Glowbos: the item table's caps (data at 0x8011AF50, a (item
 // id, cap) halfword pair per item, the eggs first). The game checks a cap
 // when it adds to a counter, and 0xFFFE is its own "no limit".
 
@@ -17,54 +18,41 @@ typedef struct {
     u16 cap;
 } ItemCap;
 #define ITEM_CAPS ((volatile ItemCap*)0x8011AF50)
-#define ITEM_CAP_COUNT 20
 #define ITEM_FIRST_ID 209       // the blue eggs: the table is loaded
 #define CAP_NONE 0xFFFE
 
-// The items each infinite-items row lifts the cap of, -1 ending.
-static const s8 eggs[] = { 0, 1, 2, 3, 4, 5, -1 };     // blue, fire, ice, grenade, clockwork, mine
-static const s8 feathers[] = { 6, 7, -1 };             // red, gold
-static const s8 glowbos[] = { 8, -1 };
-static const s8 ice_keys[] = { 19, -1 };
+#define ITEM_GLOWBOS 8
 
-static u16 cap_saved[ITEM_CAP_COUNT];   // the game's cap while ours is in place
-static u8 cap_lifted[ITEM_CAP_COUNT];
-
-static void items(const s8* list, s32 on) {
-    s32 i;
-    for (i = 0; list[i] >= 0; i++) {
-        volatile ItemCap* item = &ITEM_CAPS[list[i]];
-        if (on) {
-            // The game changes caps itself (an upgrade learned): taken again
-            // whenever it put one back.
-            if (item->cap != CAP_NONE) {
-                cap_saved[list[i]] = item->cap;
-                cap_lifted[list[i]] = 1;
-                item->cap = CAP_NONE;
-            }
+static void glowbos(s32 on) {
+    static u16 saved;           // the game's cap while ours is in place
+    static u8 lifted;
+    volatile ItemCap* item = &ITEM_CAPS[ITEM_GLOWBOS];
+    if (on) {
+        // Taken again whenever the game put its own back.
+        if (item->cap != CAP_NONE) {
+            saved = item->cap;
+            lifted = 1;
+            item->cap = CAP_NONE;
         }
-        else if (cap_lifted[list[i]]) {
-            if (item->cap == CAP_NONE) {
-                item->cap = cap_saved[list[i]];
-            }
-            cap_lifted[list[i]] = 0;
+    }
+    else if (lifted) {
+        if (item->cap == CAP_NONE) {
+            item->cap = saved;
         }
+        lifted = 0;
     }
 }
 
-// ---- flags: the Cheato codes and the Stop 'n' Swop eggs, set while their
-// row is on and cleared after only when it was the row that set them (a
-// code typed in the Code Chamber stays), in the save file they were set in.
+// ---- flags: the Cheato codes, set while their row is on and cleared after
+// only when it was the row that set them (a code typed in the Code Chamber
+// stays), in the save file they were set in.
 
 #define CHEATO_FLAG(name, flag) flag,
 static const s16 cheato_flags[] = { TOOIE_CHEATOS(CHEATO_FLAG) };
 #define CHEATO_COUNT (sizeof(cheato_flags) / sizeof(cheato_flags[0]))
-static const s16 swop_flags[] = { 0x3E3, 0x3E5 };   // the blue and pink eggs' "acquired" flags
-#define SWOP_COUNT (sizeof(swop_flags) / sizeof(swop_flags[0]))
 #define SAVE_SLOTS 8
 
 static u8 cheato_ours[SAVE_SLOTS][CHEATO_COUNT];
-static u8 swop_ours[SAVE_SLOTS][SWOP_COUNT];
 
 static s32 flag_get_raw(s32 index);
 
@@ -81,14 +69,36 @@ static void flag(s16 index, s32 on, u8* ours) {
     }
 }
 
+// Three of the codes work through the item table's caps, which the game sets
+// only from its own Cheato menu (func_800D3FD4): FEATHERS and EGGS double
+// them, NESTKING lifts them. So they are set here too whenever one of the
+// flags changes, and again when the game has put its own back (an upgrade
+// learned, another save).
+#define ITEM_EGGS 0
+#define ITEM_FEATHERS 6
+#define FLAG_FEATHERS 0x534
+#define FLAG_EGGS 0x535
+#define FLAG_NESTKING 0x53D
+void func_800D3FD4(s32 show);       // the caps by the codes that are on; 1 also shows the counters
+
+static void item_codes(void) {
+    static u16 eggs, feathers;      // the caps as set
+    static s32 set;                 // the codes they were set for
+    const s32 on = flag_get_raw(FLAG_FEATHERS) | flag_get_raw(FLAG_EGGS) << 1 | flag_get_raw(FLAG_NESTKING) << 2;
+    if (on == set && (on == 0 || (ITEM_CAPS[ITEM_EGGS].cap == eggs && ITEM_CAPS[ITEM_FEATHERS].cap == feathers))) {
+        return;
+    }
+    func_800D3FD4(0);
+    set = on;
+    eggs = ITEM_CAPS[ITEM_EGGS].cap;
+    feathers = ITEM_CAPS[ITEM_FEATHERS].cap;
+}
+
 // Once a frame (game_tick.c).
 void tooie_cheats_tick(void) {
     s32 i, slot;
     if (ITEM_CAPS[0].id == ITEM_FIRST_ID) {
-        items(eggs, tooie_option(TOOIE_OPT_INF_EGGS));
-        items(feathers, tooie_option(TOOIE_OPT_INF_FEATHERS));
-        items(glowbos, tooie_option(TOOIE_OPT_INF_GLOWBOS));
-        items(ice_keys, tooie_option(TOOIE_OPT_INF_ICE_KEYS));
+        glowbos(tooie_option(TOOIE_OPT_INF_GLOWBOS));
     }
     if (!tooie_in_save()) {
         return;
@@ -97,8 +107,8 @@ void tooie_cheats_tick(void) {
     for (i = 0; i < (s32)CHEATO_COUNT; i++) {
         flag(cheato_flags[i], tooie_option(TOOIE_OPT_CHEATO_FIRST + i), &cheato_ours[slot][i]);
     }
-    for (i = 0; i < (s32)SWOP_COUNT; i++) {
-        flag(swop_flags[i], tooie_option(TOOIE_OPT_STOP_N_SWOP), &swop_ours[slot][i]);
+    if (ITEM_CAPS[0].id == ITEM_FIRST_ID) {
+        item_codes();
     }
 }
 

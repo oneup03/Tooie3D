@@ -68,6 +68,7 @@ add_executable(Tooie3D
     main_3ds.cpp
     recomp_api_3ds.cpp
     tooie_language.cpp
+    tooie_stop_n_swop.cpp
     "${TOOIE_ROOT}/rsp/n_aspMain.cpp"
     "${TOOIE_ROOT}/src/main/register_overlays.cpp"
     "${TOOIE_ROOT}/src/main/register_patches.cpp"

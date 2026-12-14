@@ -62,6 +62,19 @@ u32 tooie_asset_load(u32 id) {
     return (u32)p;
 }
 
+// Once a frame (game_tick.c). Texts are loaded as they are shown; the title
+// font can still be in memory from the last title, so a new language lets go
+// of it, and the next title loads its own.
+void func_800D6CEC(s32 asset);  // unloads an asset nothing holds
+void tooie_language_tick(void) {
+    static s32 last = -1;
+    const s32 language = tooie_option(TOOIE_OPT_LANGUAGE);
+    if (last >= 0 && language != last) {
+        func_800D6CEC(TITLE_FONT);
+    }
+    last = language;
+}
+
 // ---- the title font's accented capitals
 //
 // The game's text codes an accented capital as a byte from 0x5B to 0x78 (the

@@ -52,6 +52,13 @@ typedef struct {
 
 static Owner owner;
 static u32 cur_id;              // the model being drawn's id, 0: none
+// Added to the bones' ids of a player's draw: which of his models it is. Banjo
+// and Kazooie have one for near and one for far (low_models.c), whose bones are
+// numbered their own ways: under the same ids, a change of model drew the
+// frame in between with limbs on their way to others' places.
+static u32 bone_variant;
+#define BONE_VARIANT 0x100000u  // past every player id (PLAYER_ID_START + 0xE0000)
+void tooie_player_level(s32 asset);     // low_models.c
 
 static struct { u32 prev_id, nested; Owner prev; } scopes[SCOPE_DEPTH];
 static u32 scope_depth;
@@ -90,6 +97,7 @@ void tooie_model_frame_begin(void) {
     owner.kind = OWNER_NONE;
     owner.own_draw_pending = 0;
     cur_id = 0;
+    bone_variant = 0;
     scope_depth = 0;
     root_depth = 0;
     draw_depth = 0;
@@ -290,6 +298,14 @@ static u32 draw_begin(u32 position) {
             owner.attachments = 0;
             owner.own_draw_pending = 0;
             cur_id = id;
+            if (base == 0) {
+                // The model in use (func_800941C8: 0x62A, 0x62B, 0x838, 0x839 or 0x992), 0 for the rest.
+                const u32 model = *(u32*)(D_8012C948[25] + 0x50);
+                if (guest_ptr(model, 0x110)) {
+                    bone_variant = (*(u32*)(model + 0x10C) & 0xF) * BONE_VARIANT;
+                    tooie_player_level(*(s32*)(model + 0x10C));
+                }
+            }
             return token;
         }
     }
@@ -319,6 +335,9 @@ static void draw_end(u32 token, u32 buffers) {
         }
     }
     scope_end(token);
+    if (depth <= 1) {
+        bone_variant = 0;
+    }
     if (depth != 0) {
         draw_depth = depth - 1;
     }
@@ -411,7 +430,7 @@ RECOMP_PATCH void func_800DCF48(Buffers* buffers, u8* node) {
         // index the animation is read with), not its place in the walk, so a
         // model whose selectors draw other parts keeps every bone's id.
         if (cur_id != 0) {
-            group_push(&buffers->gfx, cur_id + 1 + (u8)node[9], G_EX_INTERPOLATE_SIMPLE, G_EX_COMPONENT_SKIP);
+            group_push(&buffers->gfx, cur_id + bone_variant + 1 + (u8)node[9], G_EX_INTERPOLATE_SIMPLE, G_EX_COMPONENT_SKIP);
             grouped = 1;
         }
     }

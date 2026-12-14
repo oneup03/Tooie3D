@@ -19,8 +19,10 @@
 #define SCREEN_WIDENING 1.25f
 #define MOTION_ROOM 0.05f
 
-// Host (recomp_api_3ds.cpp): the eyes' separation, an f32's bits.
+// Host (recomp_api_3ds.cpp): the eyes' separation, and how far near things
+// come in from the sides (rt64_3ds::stereo_near_reach), an f32's bits.
 u32 tooie_stereo_separation(void);
+u32 tooie_stereo_near_reach(void);
 
 extern s16 widescreen_enabled;
 
@@ -28,11 +30,15 @@ extern s16 widescreen_enabled;
 // shift too. Each eye sees the far distance moved sideways by the
 // separation (a fraction of the half width; twice it for the other eye
 // with an aiming eye): what lies that far past the edge comes into one eye,
-// and was culled. 1.3 in 2D, up to 1.425 at the widest separation.
+// and was culled. 1.3 in 2D, 1.425 at a 3D depth of 100, up to 1.675 at 300
+// (2.05 with an aiming eye).
 static f32 widening = SCREEN_WIDENING + MOTION_ROOM;
+static f32 near_reach = 0.0f;
 
 void tooie_widening_frame(void) {
-    union { u32 u; f32 f; } sep;
+    union { u32 u; f32 f; } sep, reach;
+    reach.u = tooie_stereo_near_reach();
+    near_reach = reach.f > 0.0f && reach.f < 10000.0f ? reach.f : 0.0f;
     sep.u = tooie_stereo_separation();
     if (!(sep.f > 0.0f) || sep.f > 1.0f) {
         sep.f = 0.0f;
@@ -64,6 +70,15 @@ typedef struct {
 #define VIEW_COUNT 5
 extern View D_80127688[VIEW_COUNT];
 extern s32 D_80127674;
+
+// Whether a full-screen camera's aspect, over that of its viewport, has the
+// widening in it. The camera's own effects scale it on top: under water a
+// wobble of up to 7%, twice that for a frame of two updates (they add up,
+// func_800C4B90). So: nearer to the widened aspect than to the plain one.
+// Within a tenth, as it was, lost the widening for such a frame, which jumped.
+static s32 is_widened(f32 ratio) {
+    return ratio * ratio > widening && ratio < widening * 1.4f;
+}
 
 static s32 full_screen(const Viewport* viewport) {
     return viewport->x == 0 && viewport->width == SCREEN_WIDTH;
@@ -103,14 +118,12 @@ static f32 widened_by_camera(u32 camera) {
     s32 i;
     // The camera of the full-screen view being drawn: func_800C54F0 gives it
     // the view's widened aspect every frame, then the camera's own effects
-    // scale it (under water a wobble of a few percent, never one of the
-    // values handed out). Within a tenth of the widened aspect it is that,
-    // scaled; the narrowing takes the widening off and keeps the wobble.
+    // scale it (is_widened); the narrowing takes the widening off and keeps
+    // them.
     if (view >= 0 && view < VIEW_COUNT && D_80127688[view].camera == camera && D_80127688[view].viewport != NULL) {
         const Viewport* viewport = D_80127688[view].viewport;
         if (full_screen(viewport) && viewport->height > 0) {
-            f32 ratio = aspect / ((f32)viewport->width / (f32)viewport->height * widening);
-            if (ratio > 0.9f && ratio < 1.1f) {
+            if (is_widened(aspect / ((f32)viewport->width / (f32)viewport->height))) {
                 return widening;
             }
         }
@@ -136,6 +149,53 @@ void tooie_unwiden_projection(u32 camera, f32 projection[4][4]) {
         projection[2][0] *= by;
         projection[3][0] *= by;
     }
+}
+
+// ---- the side planes in 3D
+//
+// Each eye moves what is nearer than the convergence the other way from what
+// is farther, and by more the nearer it is (rt64_3ds::stereo_near_reach): a
+// wall beside the camera shows at one eye's edge, though the widened view
+// doesn't have it. At a 3D depth of 300 one eye lost whole pieces of the
+// level there. The side planes are moved outwards by that.
+
+// The projection's w is half the distance along the view (func_800CB124).
+#define DISTANCE_PER_W 2.0f
+
+// Hooked in func_800CAF34 (banjotooie.us.toml) once a camera's planes are
+// made: +0x24 and +0x34 its sides (a unit normal outwards, and d), +0xF8 the
+// first's normal in the camera's own axes.
+void tooie_camera_side_planes(u32 camera) {
+    const f32 aspect = *(f32*)(camera + 0xE8);
+    const f32 f = *(f32*)(camera + 0xF4);       // 1 / tan(fovy / 2)
+    f32 slant, out;
+    if (near_reach <= 0.0f || !(f > 0.0f) || !is_widened(aspect / ((f32)SCREEN_WIDTH / (f32)SCREEN_HEIGHT))) {
+        return;
+    }
+    slant = *(f32*)(camera + 0xF8);
+    if (slant < 0.0f) {
+        slant = -slant;
+    }
+    // The screen's half width at a distance of one, from the camera's aspect
+    // without the room (the widening's other parts).
+    out = near_reach * DISTANCE_PER_W * (aspect / widening * SCREEN_WIDENING / f) * slant;
+    *(f32*)(camera + 0x30) -= out;
+    *(f32*)(camera + 0x40) -= out;
+}
+
+// @recomp Whether a sphere is in a camera's view (the actors and models): by
+// the planes' own distances, which have the sides moved, where the asm's
+// (asm/nonmatchings/core2/1EA3AA0/func_800CACEC.s) took the normals from the
+// camera's position. The same when they are not.
+RECOMP_PATCH s32 func_800CACEC(f32* camera, f32 position[3], f32 radius) {
+    const f32* plane = camera + 0x24 / 4;
+    s32 i;
+    for (i = 0; i < 4; i++, plane += 4) {
+        if (radius <= plane[0] * position[0] + plane[1] * position[1] + plane[2] * position[2] + plane[3]) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 // ---- The first-person reticle's width
@@ -211,8 +271,7 @@ RECOMP_PATCH void func_800C4E58(s32 view, f32 in[3], f32 out[3]) {
     // checked against the view's own viewport.
     aspect = *(f32*)(camera + 0xE8);
     if (vw > 0 && vh > 0) {
-        f32 ratio = aspect / ((f32)vw / (f32)vh * widening);
-        if (ratio > 0.9f && ratio < 1.1f) {
+        if (is_widened(aspect / ((f32)vw / (f32)vh))) {
             aspect /= widening;
         }
     }

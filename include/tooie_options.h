@@ -24,15 +24,12 @@ enum TooieOption {
     // 2 German, 3 Spanish, Rare's own from the player's European ROM.
     TOOIE_OPT_LANGUAGE,
     // Cheats (patches/cheats.c).
-    TOOIE_OPT_INF_EGGS,
-    TOOIE_OPT_INF_FEATHERS,
-    TOOIE_OPT_INF_GLOWBOS,
-    TOOIE_OPT_INF_ICE_KEYS,
+    TOOIE_OPT_INF_GLOWBOS,      // (NESTKING has the eggs and feathers)
     TOOIE_OPT_ALL_MOVES,        // every move counts as learned (the save keeps its own)
-    TOOIE_OPT_STOP_N_SWOP,      // the blue and pink mystery eggs as if from Banjo-Kazooie
     // Distances (patches/distance.c), for speed: 0 the game's own.
     TOOIE_OPT_DRAW_DISTANCE,    // the models', the cubes' props' and the sprites' cut-offs, in percent
     TOOIE_OPT_LEVEL_CUTOFF,     // the level's own geometry: a cut-off in the game's units along the view, 0 none
+    TOOIE_OPT_LOW_MODELS,       // 1: Banjo and Kazooie by multiplayer's model (patches/low_models.c)
     TOOIE_OPT_CHEATO_FIRST,     // the Code Chamber's codes, in TOOIE_CHEATOS' order
     TOOIE_OPT_COUNT = TOOIE_OPT_CHEATO_FIRST + 11,
 };
@@ -43,6 +40,12 @@ enum TooieOption {
     X("FEATHERS", 0x534) X("EGGS", 0x535) X("FALLPROOF", 0x536) X("HONEYBACK", 0x537) \
     X("JUKEBOX", 0x538) X("GETJIGGY", 0x539) X("SUPERBANJO", 0x53A) X("SUPERBADDY", 0x53B) \
     X("HONEYKING", 0x53C) X("NESTKING", 0x53D) X("HOMING", 0x5A3)
+
+// What Banjo-Kazooie's save has of Stop 'n' Swop (tooie_stop_n_swop_items):
+// the items Tooie has a place for.
+#define TOOIE_SWOP_BLUE_EGG 1
+#define TOOIE_SWOP_PINK_EGG 2
+#define TOOIE_SWOP_ICE_KEY 4
 
 // The level warp's places: the menu's name (12 characters), the map and its
 // exit (ReTooie's level_warp_places.inc): Spiral Mountain, the Isle o' Hags'
